@@ -81,6 +81,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('settings', [Admin\SettingController::class, 'edit'])->name('settings.edit');
     Route::get('settings/logs', Admin\LogController::class)->name('settings.logs');
     Route::put('settings', [Admin\SettingController::class, 'update'])->name('settings.update');
+    Route::post('settings/test-email', [Admin\SettingController::class, 'testEmail'])
+        ->middleware('throttle:5,1')
+        ->name('settings.test-email');
     Route::get('marketing', [Admin\MarketingController::class, 'edit'])->name('marketing.edit');
     Route::put('marketing', [Admin\MarketingController::class, 'update'])->name('marketing.update');
 });

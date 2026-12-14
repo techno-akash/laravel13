@@ -116,6 +116,10 @@ p {
     flex-wrap: wrap;
 }
 
+.admin-inline-form {
+    display: contents;
+}
+
 /* ---------- Header / footer ---------- */
 header.site-header {
     border-bottom: 1px solid var(--border);
@@ -1113,6 +1117,10 @@ legend {
     margin-top: 4px;
     color: #a11;
     font-size: 13px;
+}
+
+.field .field-hint {
+    color: var(--muted);
 }
 
 .check-row {

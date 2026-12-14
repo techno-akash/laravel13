@@ -12,7 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 class OrderService
 {
-    public function __construct(private readonly CartService $cart) {}
+    public function __construct(
+        private readonly CartService $cart,
+        private readonly OrderMailer $mailer,
+    ) {}
 
     /**
      * Create an order from the current cart, validating stock and totals server-side.
@@ -23,7 +26,7 @@ class OrderService
      */
     public function place(?User $user, array $data): Order
     {
-        return DB::transaction(function () use ($user, $data): Order {
+        $order = DB::transaction(function () use ($user, $data): Order {
             $items = $this->cart->items();
 
             if ($items === []) {
@@ -120,6 +123,35 @@ class OrderService
 
             return $order;
         });
+
+        $this->mailer->orderPlaced($order);
+
+        return $order;
+    }
+
+    public function markPaid(Order $order): void
+    {
+        if ($order->payment_status === 'paid') {
+            return;
+        }
+
+        $order->update([
+            'payment_status' => 'paid',
+            'status' => $order->status === 'placed' ? 'processing' : $order->status,
+        ]);
+
+        $this->mailer->paymentReceived($order->refresh());
+    }
+
+    public function markPaymentFailed(Order $order): void
+    {
+        if ($order->payment_status === 'failed') {
+            return;
+        }
+
+        $order->update(['payment_status' => 'failed']);
+
+        $this->mailer->paymentFailed($order->refresh());
     }
 
     /**
@@ -127,6 +159,9 @@ class OrderService
      */
     public function updateFulfillment(Order $order, array $data): void
     {
+        $previousStatus = $order->status;
+        $previousCarrier = $order->carrier;
+        $previousTracking = $order->tracking_number;
         $status = $data['status'];
 
         $order->update([
@@ -136,6 +171,20 @@ class OrderService
             'shipped_at' => $status === 'shipped' && $order->shipped_at === null ? now() : $order->shipped_at,
             'delivered_at' => $status === 'delivered' && $order->delivered_at === null ? now() : $order->delivered_at,
         ]);
+
+        $order->refresh();
+
+        if ($status === 'shipped' && (
+            $previousStatus !== 'shipped'
+            || $previousCarrier !== $order->carrier
+            || $previousTracking !== $order->tracking_number
+        )) {
+            $this->mailer->shipped($order);
+        } elseif ($status === 'delivered' && $previousStatus !== 'delivered') {
+            $this->mailer->delivered($order);
+        } elseif ($status === 'cancelled' && $previousStatus !== 'cancelled') {
+            $this->mailer->cancelled($order);
+        }
     }
 
     private function resolveCoupon(float $subtotal): ?Coupon

@@ -9,6 +9,8 @@ use Illuminate\Validation\ValidationException;
 
 class AuthService
 {
+    public function __construct(private readonly AccountMailer $mailer) {}
+
     /**
      * Register a new user.
      *
@@ -16,12 +18,16 @@ class AuthService
      */
     public function register(array $data): User
     {
-        return DB::transaction(fn (): User => User::create([
+        $user = DB::transaction(fn (): User => User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'mobile' => $data['mobile'],
             'password' => $data['password'],
         ]));
+
+        $this->mailer->welcome($user);
+
+        return $user;
     }
 
     /**

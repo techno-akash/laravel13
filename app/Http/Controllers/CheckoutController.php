@@ -47,7 +47,7 @@ class CheckoutController extends Controller
         }
 
         if (! $this->paypal->configured()) {
-            $order->update(['payment_status' => 'paid', 'status' => 'processing']);
+            $this->orders->markPaid($order);
             $this->cart->clear();
 
             return redirect()->route('checkout.success', $order)
