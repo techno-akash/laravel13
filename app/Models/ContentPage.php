@@ -1,0 +1,21 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\ContentPageFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class ContentPage extends Model
+{
+    /** @use HasFactory<ContentPageFactory> */
+    use HasFactory;
+
+    protected $fillable = ['title', 'slug', 'body', 'seo_title', 'seo_description', 'is_published', 'show_in_footer'];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['is_published' => 'boolean', 'show_in_footer' => 'boolean'];
+    }
+}
