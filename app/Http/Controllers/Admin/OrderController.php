@@ -23,18 +23,26 @@ class OrderController extends Controller
             'payment' => ['nullable', Rule::in(['pending', 'paid', 'failed'])],
             'sort' => ['nullable', Rule::in(['oldest', 'total-desc', 'total-asc'])],
         ]);
-        $search = $filters['q'] ?? '';
-        $orderId = str_starts_with($search, '#') ? substr($search, 1) : $search;
+        $search = trim($filters['q'] ?? '');
+        $orderId = str_starts_with($search, '#') ? substr($search, 1) : null;
+        $isOrderIdSearch = $orderId !== null && $orderId !== '' && ctype_digit($orderId);
         $status = $filters['status'] ?? null;
         $payment = $filters['payment'] ?? null;
 
         $query = Order::query()->withCount('items')
             ->when($status !== null, fn (Builder $query): Builder => $query->where('status', $status))
             ->when($payment !== null, fn (Builder $query): Builder => $query->where('payment_status', $payment))
-            ->when($search !== '', fn (Builder $query): Builder => $query
-                ->where(fn (Builder $matches): Builder => $matches->whereLike('name', "%{$search}%")
+            ->when($search !== '', function (Builder $query) use ($search, $orderId, $isOrderIdSearch): void {
+                if ($isOrderIdSearch) {
+                    $query->whereKey((int) $orderId);
+
+                    return;
+                }
+
+                $query->where(fn (Builder $matches): Builder => $matches->whereLike('name', "%{$search}%")
                     ->orWhereLike('email', "%{$search}%")->orWhereLike('phone', "%{$search}%")
-                    ->when(ctype_digit($orderId), fn (Builder $matches): Builder => $matches->orWhere('id', (int) $orderId))));
+                    ->when(ctype_digit($search), fn (Builder $matches): Builder => $matches->orWhere('id', (int) $search)));
+            });
 
         match ($filters['sort'] ?? null) {
             'oldest' => $query->oldest(),

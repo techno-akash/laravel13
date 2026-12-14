@@ -1,6 +1,6 @@
 @extends('layouts.admin')
 
-@section('title', $product->exists ? 'Edit product' : 'Add product')
+@section('title', $product->exists ? 'Edit Product' : 'Add Product')
 
 @section('content')
     @php
@@ -29,8 +29,8 @@
     @endphp
 
     <div class="page-head">
-        <h1>{{ $product->exists ? 'Edit product' : 'Add product' }}</h1>
-        <a href="{{ route('admin.products.index') }}" class="btn ghost"><x-icon name="back" /> Back to products</a>
+        <h1>{{ $product->exists ? 'Edit Product' : 'Add Product' }}</h1>
+        <a href="{{ route('admin.products.index') }}" class="btn ghost"><x-icon name="back" /> Back to Products</a>
     </div>
 
     <form action="{{ $product->exists ? route('admin.products.update', $product) : route('admin.products.store') }}"
@@ -41,7 +41,7 @@
         @endif
 
         <details class="product-form-section" open>
-            <summary class="product-form-summary" id="product-details-heading">Product details</summary>
+            <summary class="product-form-summary" id="product-details-heading">Product Details</summary>
             <fieldset aria-labelledby="product-details-heading">
                 <div class="form-stack">
                     <div class="field">
@@ -71,10 +71,10 @@
 
                     <div class="field-row">
                         <div class="field">
-                            <label>Product type</label>
+                            <label>Product Type</label>
                             <select name="type" id="product-type">
-                                <option value="simple" @selected($currentType === 'simple')>Simple product</option>
-                                <option value="variable" @selected($currentType === 'variable')>Variable product</option>
+                                <option value="simple" @selected($currentType === 'simple')>Simple Product</option>
+                                <option value="variable" @selected($currentType === 'variable')>Variable Product</option>
                             </select>
                             @error('type') <small>{{ $message }}</small> @enderror
                         </div>
@@ -83,7 +83,7 @@
                             <label>Featured</label>
                             <label class="check-row" style="padding-top:9px;">
                                 <input type="checkbox" name="is_featured" value="1" @checked(old('is_featured', $product->is_featured))>
-                                Featured product
+                                Featured Product
                             </label>
                         </div>
                     </div>
@@ -104,7 +104,7 @@
                         </div>
                     </div>
                     <div class="field" id="product-compare-at" @if ($currentType === 'variable') hidden @endif>
-                        <label for="product-compare-at-price">Original price (optional)</label>
+                        <label for="product-compare-at-price">Original Price (Optional)</label>
                         <input type="number" id="product-compare-at-price" name="compare_at_price" min="0" step="0.01"
                             value="{{ old('compare_at_price', $product->isVariable() ? null : $product->compare_at_price) }}"
                             @disabled($currentType === 'variable')>
@@ -127,7 +127,7 @@
                         <div class="attr-search">
                             <input type="text" id="attribute-input" role="combobox" aria-label="Search attributes"
                                 aria-autocomplete="list" aria-expanded="false" aria-controls="attribute-options"
-                                autocomplete="off" placeholder="Search attributes…">
+                                autocomplete="off" placeholder="Search Attributes…">
                         </div>
                         <div class="attr-dropdown" hidden>
                             <div id="attribute-options" role="listbox" aria-label="Available attributes">
@@ -175,7 +175,7 @@
                         </details>
                     @empty
                         <p class="muted" style="margin:0;">
-                            No attributes yet. <a href="{{ route('admin.attributes.create') }}">Create an attribute</a>.
+                            No attributes yet. <a href="{{ route('admin.attributes.create') }}">Create an Attribute</a>.
                         </p>
                     @endforelse
                 </div>
@@ -191,8 +191,8 @@
                 </p>
 
                 <div class="variation-actions">
-                    <button type="button" id="generate-variations" class="btn small"><x-icon name="grid" /> Generate combinations</button>
-                    <button type="button" id="add-variation" class="btn small"><x-icon name="plus" /> Add variation</button>
+                    <button type="button" id="generate-variations" class="btn small"><x-icon name="grid" /> Generate Combinations</button>
+                    <button type="button" id="add-variation" class="btn small"><x-icon name="plus" /> Add Variation</button>
                 </div>
                 <p class="muted" id="variation-status" role="status" hidden></p>
 
@@ -223,24 +223,24 @@
                                 <label class="field">Price
                                     <input type="number" data-field="price" step="0.01" min="0" required>
                                 </label>
-                                <label class="field">Original price (optional)
+                                <label class="field">Original Price (Optional)
                                     <input type="number" data-field="compare_at_price" step="0.01" min="0">
                                 </label>
                                 <label class="field">Stock
                                     <input type="number" data-field="stock" min="0" required>
                                 </label>
                             </div>
-                            <label class="field">Variation image
+                            <label class="field">Variation Image
                                 <input type="file" data-field="image" accept="{{ $imageAccept }}">
                             </label>
                             <div class="variation-image" hidden>
                                 <img alt="Variation image preview">
                                 <label class="check-row" hidden>
                                     <input type="checkbox" data-field="remove_image" value="1">
-                                    Remove current image
+                                    Remove Current Image
                                 </label>
                             </div>
-                            <button type="button" class="btn small ghost remove-variation"><x-icon name="trash" /> Remove variation</button>
+                            <button type="button" class="btn small ghost remove-variation"><x-icon name="trash" /> Remove Variation</button>
                         </div>
                     </details>
                 </template>
@@ -248,10 +248,10 @@
         </details>
 
         <details class="product-form-section" @if ($errors->get('images*')) open @endif>
-            <summary class="product-form-summary" id="add-images-heading">Add images</summary>
+            <summary class="product-form-summary" id="add-images-heading">Add Images</summary>
             <fieldset aria-labelledby="add-images-heading">
                 <div class="field">
-                    <label>Upload images (multiple allowed)</label>
+                    <label>Upload Images (Multiple Allowed)</label>
                     <input type="file" name="images[]" multiple accept="{{ $imageAccept }}">
                     <small class="muted">Accepted: JPG, JPEG, PNG, WEBP, AVIF, GIF, BMP (max 4MB each).</small>
                     @error('images.*') <small>{{ $message }}</small> @enderror
@@ -269,7 +269,7 @@
         </details>
 
         <div class="form-actions">
-            <button type="submit" class="btn primary"><x-icon name="check" /> {{ $product->exists ? 'Update product' : 'Create product' }}</button>
+            <button type="submit" class="btn primary"><x-icon name="check" /> {{ $product->exists ? 'Update Product' : 'Create Product' }}</button>
             <a href="{{ route('admin.products.index') }}" class="btn ghost">Cancel</a>
         </div>
     </form>
@@ -277,7 +277,7 @@
     @if ($product->exists && $product->images->isNotEmpty())
         <section class="section">
             <div class="page-head">
-                <h2 style="margin:0;">Current images</h2>
+                <h2 style="margin:0;">Current Images</h2>
                 <span id="order-status" class="muted" style="opacity:0;transition:opacity .2s;">Order saved</span>
             </div>
 

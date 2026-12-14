@@ -2055,6 +2055,35 @@ fieldset[hidden] {
     border-radius: 7px;
 }
 
+.admin-table-reset {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    min-height: 40px;
+    padding-inline: 8px;
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.admin-table-reset .ui-icon {
+    width: 14px;
+    height: 14px;
+}
+
+.admin-table-reset:hover {
+    background: var(--soft);
+    color: var(--ink);
+}
+
+.admin-table-reset.is-idle {
+    visibility: hidden;
+}
+
 .admin-order-customer {
     overflow-wrap: anywhere;
 }

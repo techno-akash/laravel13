@@ -32,7 +32,7 @@ test('admin can view the create product form', function () {
     $this->actingAs(adminUser())
         ->get(route('admin.products.create'))
         ->assertOk()
-        ->assertSee('Upload images')
+        ->assertSee('Upload Images')
         ->assertSee('image-preview');
 });
 

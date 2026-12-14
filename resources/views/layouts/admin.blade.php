@@ -41,8 +41,8 @@
         </nav>
 
         <div class="admin-topbar-actions">
-            <a href="{{ route('home') }}" class="admin-topbar-button" aria-label="View store" title="View store">
-                <x-icon name="store" /> <span>View store</span>
+            <a href="{{ route('home') }}" class="admin-topbar-button" aria-label="View Store" title="View Store">
+                <x-icon name="store" /> <span>View Store</span>
             </a>
             <form action="{{ route('logout') }}" method="POST">
                 @csrf

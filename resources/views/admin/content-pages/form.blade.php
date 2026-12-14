@@ -1,11 +1,11 @@
 @extends('layouts.admin')
 
-@section('title', $page->exists ? 'Edit page' : 'Add page')
+@section('title', $page->exists ? 'Edit Page' : 'Add Page')
 
 @section('content')
     <div class="page-head">
-        <h1>{{ $page->exists ? 'Edit page' : 'Add page' }}</h1>
-        <a href="{{ route('admin.pages.index') }}" class="btn ghost"><x-icon name="back" /> Back to pages</a>
+        <h1>{{ $page->exists ? 'Edit Page' : 'Add Page' }}</h1>
+        <a href="{{ route('admin.pages.index') }}" class="btn ghost"><x-icon name="back" /> Back to Pages</a>
     </div>
 
     <form method="POST" action="{{ $page->exists ? route('admin.pages.update', $page) : route('admin.pages.store') }}">
@@ -14,7 +14,7 @@
             @method('PUT')
         @endif
         <fieldset>
-            <legend>Page content</legend>
+            <legend>Page Content</legend>
             <div class="form-stack">
                 <div class="field">
                     <label for="page-title">Title</label>
@@ -22,7 +22,7 @@
                     @error('title') <small>{{ $message }}</small> @enderror
                 </div>
                 <div class="field">
-                    <label for="page-slug">URL slug</label>
+                    <label for="page-slug">URL Slug</label>
                     <input id="page-slug" name="slug" value="{{ old('slug', $page->slug) }}" maxlength="160" @readonly($page->exists)>
                     @unless ($page->exists)
                         <small class="muted">Leave blank to generate a URL from the title.</small>
@@ -36,11 +36,11 @@
                 </div>
                 <label class="check-row">
                     <input type="hidden" name="is_published" value="0">
-                    <input type="checkbox" name="is_published" value="1" @checked(old('is_published', $page->is_published))> Publish page
+                    <input type="checkbox" name="is_published" value="1" @checked(old('is_published', $page->is_published))> Publish Page
                 </label>
                 <label class="check-row">
                     <input type="hidden" name="show_in_footer" value="0">
-                    <input type="checkbox" name="show_in_footer" value="1" @checked(old('show_in_footer', $page->show_in_footer))> Show in storefront footer
+                    <input type="checkbox" name="show_in_footer" value="1" @checked(old('show_in_footer', $page->show_in_footer))> Show in Storefront Footer
                 </label>
             </div>
         </fieldset>
@@ -48,6 +48,6 @@
             <legend>SEO</legend>
             @include('partials.seo-fields', ['record' => $page])
         </fieldset>
-        <button type="submit" class="btn primary"><x-icon name="check" /> Save page</button>
+        <button type="submit" class="btn primary"><x-icon name="check" /> Save Page</button>
     </form>
 @endsection

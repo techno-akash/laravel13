@@ -1,11 +1,11 @@
 @extends('layouts.admin')
 
-@section('title', $attribute->exists ? 'Edit attribute' : 'Add attribute')
+@section('title', $attribute->exists ? 'Edit Attribute' : 'Add Attribute')
 
 @section('content')
     <div class="page-head">
-        <h1>{{ $attribute->exists ? 'Edit attribute' : 'Add attribute' }}</h1>
-        <a href="{{ route('admin.attributes.index') }}" class="btn ghost"><x-icon name="back" /> Back to attributes</a>
+        <h1>{{ $attribute->exists ? 'Edit Attribute' : 'Add Attribute' }}</h1>
+        <a href="{{ route('admin.attributes.index') }}" class="btn ghost"><x-icon name="back" /> Back to Attributes</a>
     </div>
 
     @php
@@ -22,7 +22,7 @@
         @endif
 
         <fieldset>
-            <legend>Attribute details</legend>
+            <legend>Attribute Details</legend>
             <div class="form-stack">
                 <div class="field-row">
                     <div class="field">
@@ -54,9 +54,9 @@
                     <div class="option-row">
                         <input type="hidden" name="options[{{ $index }}][id]" value="{{ $row['id'] ?? '' }}">
                         <input type="text" name="options[{{ $index }}][value]" value="{{ $row['value'] ?? '' }}"
-                            placeholder="Option value (e.g. Red)">
+                            placeholder="Option Value (e.g. Red)">
                         <input type="text" name="options[{{ $index }}][hex]" value="{{ $row['hex'] ?? '' }}"
-                            placeholder="Hex color (optional, e.g. #e11d48)">
+                            placeholder="Hex Color (Optional, e.g. #e11d48)">
                         <button type="button" class="btn small ghost remove-option"><x-icon name="trash" /> Remove</button>
                     </div>
                 @endforeach
@@ -64,8 +64,8 @@
             <template id="option-row-template">
                 <div class="option-row">
                     <input type="hidden" data-option-field="id">
-                    <input type="text" data-option-field="value" placeholder="Option value (e.g. Red)">
-                    <input type="text" data-option-field="hex" placeholder="Hex color (optional, e.g. #e11d48)">
+                    <input type="text" data-option-field="value" placeholder="Option Value (e.g. Red)">
+                    <input type="text" data-option-field="hex" placeholder="Hex Color (Optional, e.g. #e11d48)">
                     <button type="button" class="btn small ghost remove-option"><x-icon name="trash" /> Remove</button>
                 </div>
             </template>
@@ -74,11 +74,11 @@
                     <small>{{ $message }}</small>
                 @endforeach
             @endforeach
-            <button type="button" id="add-option" class="btn small" style="margin-top:10px;"><x-icon name="plus" /> Add option</button>
+            <button type="button" id="add-option" class="btn small" style="margin-top:10px;"><x-icon name="plus" /> Add Option</button>
         </fieldset>
 
         <div class="form-actions">
-            <button type="submit" class="btn primary"><x-icon name="check" /> {{ $attribute->exists ? 'Update attribute' : 'Create attribute' }}</button>
+            <button type="submit" class="btn primary"><x-icon name="check" /> {{ $attribute->exists ? 'Update Attribute' : 'Create Attribute' }}</button>
             <a href="{{ route('admin.attributes.index') }}" class="btn ghost">Cancel</a>
         </div>
     </form>

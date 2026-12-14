@@ -19,8 +19,12 @@
     </select>
     <button type="submit" class="btn primary"><x-icon name="filter" /> Filter</button>
 
-    @if (collect($filters)->contains(fn ($value) => filled($value)))
-        <a href="{{ $action }}" class="btn ghost"><x-icon name="refresh" /> Reset</a>
+    @php($hasActiveFilters = collect($filters)->contains(fn ($value) => filled($value)))
+
+    @if ($hasActiveFilters)
+        <a href="{{ $action }}" class="admin-table-reset" aria-label="Reset filters"><x-icon name="refresh" /> Reset</a>
+    @else
+        <span class="admin-table-reset is-idle" aria-hidden="true"><x-icon name="refresh" /> Reset</span>
     @endif
 
     @if ($errors->any())
