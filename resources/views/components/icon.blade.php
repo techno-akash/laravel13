@@ -22,6 +22,16 @@
         @case('plus')
             <path d="M12 5v14M5 12h14" />
             @break
+        @case('menu')
+            <path d="M4 6h16M4 12h16M4 18h16" />
+            @break
+        @case('sidebar')
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M9 5v14m6-10-3 3 3 3" />
+            @break
+        @case('close')
+            <path d="m6 6 12 12M18 6 6 18" />
+            @break
         @case('edit')
             <path d="m4 16-.5 4.5 4.5-.5L20 8l-4-4L4 16Zm9.5-9.5 4 4" />
             @break
@@ -43,6 +53,16 @@
         @case('receipt')
             <path d="M6 3.5v17l3-2 3 2 3-2 3 2v-17l-3 2-3-2-3 2-3-2Zm3 5.5h6m-6 4h6" />
             @break
+        @case('message')
+            <path d="M20 5H4v12h4v3l4-3h8V5ZM8 9h8m-8 4h5" />
+            @break
+        @case('megaphone')
+            <path d="M4 9v6h5l9 4V5L9 9H4Zm5 0v6l2 5m9-9h2m-2 4 1 1m-1-9 1-1" />
+            @break
+        @case('terminal')
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="m7 9 3 3-3 3m6 0h4" />
+            @break
         @case('package')
             <path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Zm0 0 8 4.5 8-4.5M12 13v7m-4-13.75 8 4.5" />
             @break
@@ -51,6 +71,12 @@
             <rect x="14" y="4" width="6" height="6" rx="1" />
             <rect x="4" y="14" width="6" height="6" rx="1" />
             <rect x="14" y="14" width="6" height="6" rx="1" />
+            @break
+        @case('layers')
+            <path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5" />
+            @break
+        @case('document')
+            <path d="M6 3h8l4 4v14H6V3Zm8 0v4h4m-9 5h6m-6 4h6" />
             @break
         @case('tag')
             <path d="M4 4h7l9 9-7 7-9-9V4Z" />

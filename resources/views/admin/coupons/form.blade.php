@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="page-head">
-        <h1 style="margin:0;">{{ $coupon->exists ? 'Edit coupon' : 'Add coupon' }}</h1>
+        <h1>{{ $coupon->exists ? 'Edit coupon' : 'Add coupon' }}</h1>
         <a href="{{ route('admin.coupons.index') }}" class="btn ghost"><x-icon name="back" /> Back to coupons</a>
     </div>
 

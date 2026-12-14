@@ -16,22 +16,34 @@ class ProductReviewController extends Controller
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(['visible', 'hidden'])],
+            'rating' => ['nullable', 'integer', 'between:1,5'],
             'q' => ['nullable', 'string', 'max:255'],
+            'sort' => ['nullable', Rule::in(['oldest', 'rating-desc', 'rating-asc'])],
         ]);
         $status = $filters['status'] ?? null;
-        $search = trim($filters['q'] ?? '');
+        $rating = $filters['rating'] ?? null;
+        $search = $filters['q'] ?? '';
 
-        $reviews = ProductReview::query()
+        $query = ProductReview::query()
             ->with(['product:id,name,slug', 'user:id,name'])
             ->when($status !== null, fn (Builder $query): Builder => $query->where('is_visible', $status === 'visible'))
+            ->when($rating !== null, fn (Builder $query): Builder => $query->where('rating', $rating))
             ->when($search !== '', fn (Builder $query): Builder => $query
-                ->whereHas('product', fn (Builder $products): Builder => $products->where('name', 'like', "%{$search}%")))
-            ->latest()
-            ->orderByDesc('id')
-            ->paginate(15)
-            ->withQueryString();
+                ->where(fn (Builder $matches): Builder => $matches
+                    ->whereLike('comment', "%{$search}%")
+                    ->orWhereHas('product', fn (Builder $products): Builder => $products->whereLike('name', "%{$search}%"))
+                    ->orWhereHas('user', fn (Builder $users): Builder => $users->whereLike('name', "%{$search}%"))));
 
-        return view('admin.reviews.index', compact('reviews', 'search', 'status'));
+        match ($filters['sort'] ?? null) {
+            'oldest' => $query->oldest(),
+            'rating-desc' => $query->orderByDesc('rating')->latest(),
+            'rating-asc' => $query->orderBy('rating')->latest(),
+            default => $query->latest(),
+        };
+
+        $reviews = $query->orderByDesc('id')->paginate(15)->withQueryString();
+
+        return view('admin.reviews.index', compact('reviews', 'filters'));
     }
 
     public function update(Request $request, ProductReview $review): RedirectResponse

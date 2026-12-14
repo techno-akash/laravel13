@@ -10,19 +10,49 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Services\ProductService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
     public function __construct(private readonly ProductService $products) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $products = Product::query()->with(['images', 'category'])->latest()->paginate(15);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:255'],
+            'category' => ['nullable', 'integer', 'min:0'],
+            'featured' => ['nullable', 'boolean'],
+            'sort' => ['nullable', Rule::in(['name', 'price-asc', 'price-desc', 'stock'])],
+        ]);
+        $search = $filters['q'] ?? '';
+        $category = $filters['category'] ?? null;
+        $featured = $filters['featured'] ?? null;
 
-        return view('admin.products.index', compact('products'));
+        $query = Product::query()->with(['images', 'category'])
+            ->when($search !== '', fn (Builder $query): Builder => $query
+                ->where(fn (Builder $matches): Builder => $matches
+                    ->whereLike('name', "%{$search}%")->orWhereLike('slug', "%{$search}%")))
+            ->when($category !== null, fn (Builder $query): Builder => (int) $category === 0
+                ? $query->whereNull('category_id')
+                : $query->where('category_id', $category))
+            ->when($featured !== null, fn (Builder $query): Builder => $query->where('is_featured', (bool) $featured));
+
+        match ($filters['sort'] ?? null) {
+            'name' => $query->orderBy('name'),
+            'price-asc' => $query->orderBy('price'),
+            'price-desc' => $query->orderByDesc('price'),
+            'stock' => $query->orderBy('stock'),
+            default => $query->latest(),
+        };
+
+        $products = $query->orderByDesc('id')->paginate(15)->withQueryString();
+        $categories = Category::query()->orderBy('name')->get(['id', 'name']);
+
+        return view('admin.products.index', compact('products', 'categories', 'filters'));
     }
 
     public function create(): View

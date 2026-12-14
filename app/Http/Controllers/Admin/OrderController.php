@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\OrderService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -16,34 +17,42 @@ class OrderController extends Controller
 
     public function index(Request $request): View
     {
-        $search = trim((string) $request->input('q'));
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', Rule::in(Order::STATUSES)],
+            'payment' => ['nullable', Rule::in(['pending', 'paid', 'failed'])],
+            'sort' => ['nullable', Rule::in(['oldest', 'total-desc', 'total-asc'])],
+        ]);
+        $search = $filters['q'] ?? '';
+        $orderId = str_starts_with($search, '#') ? substr($search, 1) : $search;
+        $status = $filters['status'] ?? null;
+        $payment = $filters['payment'] ?? null;
 
-        $orders = Order::query()
-            ->withCount('items')
-            ->when($request->filled('status'), fn ($query) => $query->where('status', $request->input('status')))
-            ->when($search !== '', function ($query) use ($search): void {
-                $query->where(function ($query) use ($search): void {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%");
+        $query = Order::query()->withCount('items')
+            ->when($status !== null, fn (Builder $query): Builder => $query->where('status', $status))
+            ->when($payment !== null, fn (Builder $query): Builder => $query->where('payment_status', $payment))
+            ->when($search !== '', fn (Builder $query): Builder => $query
+                ->where(fn (Builder $matches): Builder => $matches->whereLike('name', "%{$search}%")
+                    ->orWhereLike('email', "%{$search}%")->orWhereLike('phone', "%{$search}%")
+                    ->when(ctype_digit($orderId), fn (Builder $matches): Builder => $matches->orWhere('id', (int) $orderId))));
 
-                    if (ctype_digit($search)) {
-                        $query->orWhere('id', (int) $search);
-                    }
-                });
-            })
-            ->latest()
-            ->paginate(15)
-            ->withQueryString();
+        match ($filters['sort'] ?? null) {
+            'oldest' => $query->oldest(),
+            'total-desc' => $query->orderByDesc('total'),
+            'total-asc' => $query->orderBy('total'),
+            default => $query->latest(),
+        };
 
-        return view('admin.orders.index', compact('orders', 'search'));
+        $orders = $query->orderByDesc('id')->paginate(15)->withQueryString();
+
+        return view('admin.orders.index', compact('orders', 'filters'));
     }
 
     public function show(Order $order): View
     {
-        $order->load('items');
+        $items = $order->items()->orderBy('id')->paginate(15);
 
-        return view('admin.orders.show', compact('order'));
+        return view('admin.orders.show', compact('order', 'items'));
     }
 
     public function update(Request $request, Order $order): RedirectResponse

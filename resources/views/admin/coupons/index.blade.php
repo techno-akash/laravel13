@@ -4,11 +4,29 @@
 
 @section('content')
     <div class="page-head">
-        <h1 style="margin:0;">Coupons</h1>
-        <a href="{{ route('admin.coupons.create') }}" class="btn primary"><x-icon name="plus" /> Add coupon</a>
+        <h1>Coupons</h1>
+        <a href="{{ route('admin.coupons.create') }}" class="btn primary"><x-icon name="plus" /> Add Coupon</a>
     </div>
 
-    <div class="table-wrap">
+    <x-admin-results :paginator="$coupons" label="Coupons" noun="coupon" empty="No matching coupons.">
+        <x-slot:controls>
+            <x-admin-table-filters :action="route('admin.coupons.index')" :filters="$filters"
+                placeholder="Search Coupon Code"
+                :sort-options="['' => 'Newest First', 'code' => 'Code A–Z', 'expires' => 'Earliest Expiration']">
+                <select name="status" aria-label="Coupon status">
+                    <option value="">All Statuses</option>
+                    <option value="active" @selected(($filters['status'] ?? '') === 'active')>Active</option>
+                    <option value="expired" @selected(($filters['status'] ?? '') === 'expired')>Expired</option>
+                    <option value="disabled" @selected(($filters['status'] ?? '') === 'disabled')>Disabled</option>
+                </select>
+                <select name="type" aria-label="Coupon type">
+                    <option value="">All Types</option>
+                    <option value="fixed" @selected(($filters['type'] ?? '') === 'fixed')>Fixed Amount</option>
+                    <option value="percent" @selected(($filters['type'] ?? '') === 'percent')>Percentage</option>
+                </select>
+            </x-admin-table-filters>
+        </x-slot:controls>
+
         <table>
             <thead>
                 <tr>
@@ -17,19 +35,19 @@
                     <th>Value</th>
                     <th>Min total</th>
                     <th>Expires</th>
-                    <th>Active</th>
+                    <th>Status</th>
                     <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
-                @forelse ($coupons as $coupon)
+                @foreach ($coupons as $coupon)
                     <tr>
                         <td>{{ $coupon->code }}</td>
                         <td>{{ $coupon->type }}</td>
                         <td>{{ $coupon->type === 'percent' ? $coupon->value.'%' : '$'.$coupon->value }}</td>
                         <td>${{ number_format((float) $coupon->min_total, 2) }}</td>
                         <td>{{ $coupon->expires_at?->format('Y-m-d') ?? '—' }}</td>
-                        <td>{{ $coupon->is_active ? 'Yes' : 'No' }}</td>
+                        <td>{{ ! $coupon->is_active ? 'Disabled' : ($coupon->expires_at?->isPast() ? 'Expired' : 'Active') }}</td>
                         <td>
                             <div class="actions">
                                 <a href="{{ route('admin.coupons.edit', $coupon) }}" class="btn small"><x-icon name="edit" /> Edit</a>
@@ -41,14 +59,8 @@
                             </div>
                         </td>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="muted">No coupons yet.</td>
-                    </tr>
-                @endforelse
+                @endforeach
             </tbody>
         </table>
-    </div>
-
-    <div class="pagination">{{ $coupons->links() }}</div>
+    </x-admin-results>
 @endsection

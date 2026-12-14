@@ -5,7 +5,7 @@
 @section('content')
     <div class="page-head">
         <h1>Marketing</h1>
-        <a href="{{ route('admin.settings.edit') }}" class="btn ghost"><x-icon name="sliders" /> Site and SEO settings</a>
+        <a href="{{ route('admin.settings.edit') }}" class="btn ghost"><x-icon name="sliders" /> Site and SEO Settings</a>
     </div>
 
     <form method="POST" action="{{ route('admin.marketing.update') }}">
@@ -13,7 +13,7 @@
         @method('PUT')
 
         <fieldset>
-            <legend>Search engine verification</legend>
+            <legend>Search Engine Verification</legend>
             <div class="form-stack">
                 <div class="field">
                     <label for="google-verification">Google Search Console verification code</label>
@@ -38,7 +38,7 @@
         </fieldset>
 
         <fieldset>
-            <legend>Analytics and advertising</legend>
+            <legend>Analytics and Advertising</legend>
             <p class="muted">Choose Google Tag Manager to manage tags in one place, or connect Google Analytics and Meta Pixel directly.</p>
             <div class="form-stack">
                 <div class="field">
@@ -62,6 +62,6 @@
             </div>
         </fieldset>
 
-        <button type="submit" class="btn primary"><x-icon name="check" /> Save marketing settings</button>
+        <button type="submit" class="btn primary"><x-icon name="check" /> Save Marketing Settings</button>
     </form>
 @endsection

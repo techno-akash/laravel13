@@ -57,3 +57,31 @@ test('log viewer rejects unsupported log paths and only administrators can acces
     $this->get(route('admin.settings.logs', ['level' => ['error']]))->assertNotFound();
     $this->get(route('admin.settings.logs'))->assertOk()->assertSee('No Laravel log files yet.');
 });
+
+test('log pagination preserves the selected date and searches only displayed summaries', function () {
+    $admin = User::factory()->create();
+    $admin->forceFill(['is_admin' => true])->save();
+
+    $lines = collect(range(1, 16))
+        ->map(fn (int $number): string => sprintf("[2024-06-01 09:00:%02d] local.WARNING: Job event %02d token=PRIVATEKEY\n", $number, $number))
+        ->implode('');
+    File::put(storage_path('logs/laravel-2024-06-01.log'), $lines);
+    File::put(storage_path('logs/laravel-2024-06-02.log'), "[2024-06-02 09:00:00] local.INFO: Other day\n");
+
+    $filters = ['date' => '2024-06-01', 'level' => 'warning', 'q' => 'job', 'sort' => 'oldest'];
+    $this->actingAs($admin)
+        ->get(route('admin.settings.logs', $filters))
+        ->assertOk()
+        ->assertSee('Job event 01')
+        ->assertDontSee('Job event 16')
+        ->assertSee(route('admin.settings.logs', $filters + ['page' => 2]));
+
+    $this->get(route('admin.settings.logs', $filters + ['page' => 2]))
+        ->assertOk()
+        ->assertSee('Job event 16')
+        ->assertDontSee('Job event 15');
+
+    $this->get(route('admin.settings.logs', ['date' => '2024-06-01', 'q' => 'PRIVATEKEY']))
+        ->assertOk()
+        ->assertSee('No matching entries in the recent log.');
+});

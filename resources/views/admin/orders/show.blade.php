@@ -4,15 +4,15 @@
 
 @section('content')
     <div class="page-head">
-        <h1 style="margin:0;">Order #{{ $order->id }}</h1>
-        <a href="{{ route('admin.orders.index') }}" class="btn ghost"><x-icon name="back" /> Back to orders</a>
+        <h1>Order #{{ $order->id }}</h1>
+        <a href="{{ route('admin.orders.index') }}" class="btn ghost"><x-icon name="back" /> Back to Orders</a>
     </div>
 
     <div class="order-grid">
         <div>
             <fieldset>
                 <legend>Items</legend>
-                <div class="table-wrap">
+                <x-admin-results :paginator="$items" label="Order items" empty="No items on this page.">
                     <table>
                         <thead>
                             <tr>
@@ -23,7 +23,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($order->items as $item)
+                            @foreach ($items as $item)
                                 <tr>
                                     <td>
                                         {{ $item->product_name }}
@@ -38,7 +38,7 @@
                             @endforeach
                         </tbody>
                     </table>
-                </div>
+                </x-admin-results>
 
                 <div class="summary" style="margin-top:16px;">
                     <div class="line"><span>Subtotal</span><span>${{ number_format((float) $order->subtotal, 2) }}</span></div>
@@ -48,7 +48,7 @@
             </fieldset>
 
             <fieldset>
-                <legend>Customer &amp; delivery</legend>
+                <legend>Customer &amp; Delivery</legend>
                 <div class="kv"><span>Name</span><span>{{ $order->name }}</span></div>
                 <div class="kv"><span>Email</span><span>{{ $order->email }}</span></div>
                 <div class="kv"><span>Phone</span><span>{{ $order->phone }}</span></div>
@@ -90,7 +90,7 @@
                             @error('tracking_number') <small>{{ $message }}</small> @enderror
                         </div>
 
-                        <button type="submit" class="btn primary"><x-icon name="check" /> Save fulfillment</button>
+                        <button type="submit" class="btn primary"><x-icon name="check" /> Save Fulfillment</button>
                     </div>
                 </form>
             </fieldset>

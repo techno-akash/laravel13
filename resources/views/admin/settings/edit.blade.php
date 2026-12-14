@@ -4,10 +4,10 @@
 
 @section('content')
     <div class="page-head">
-        <h1>Site settings</h1>
+        <h1>Site Settings</h1>
         <div class="actions">
             <a href="{{ route('admin.settings.logs') }}" class="btn"><x-icon name="receipt" /> Laravel Logs</a>
-            <a href="{{ route('admin.dashboard') }}" class="btn ghost"><x-icon name="back" /> Back to dashboard</a>
+            <a href="{{ route('admin.dashboard') }}" class="btn ghost"><x-icon name="back" /> Back to Dashboard</a>
         </div>
     </div>
 
@@ -15,7 +15,7 @@
         @csrf
         @method('PUT')
         <fieldset>
-            <legend>Storefront content</legend>
+            <legend>Storefront Content</legend>
             <div class="form-stack">
                 <div class="field">
                     <label for="marquee-text">Site announcement</label>
@@ -36,7 +36,7 @@
         </fieldset>
 
         <fieldset>
-            <legend>Search and social sharing</legend>
+            <legend>Search and Social Sharing</legend>
             <div class="form-stack">
                 <div class="field">
                     <label for="seo-home-title">Homepage SEO title</label>
@@ -60,6 +60,6 @@
                 </label>
             </div>
         </fieldset>
-        <button type="submit" class="btn primary"><x-icon name="check" /> Save settings</button>
+        <button type="submit" class="btn primary"><x-icon name="check" /> Save Settings</button>
     </form>
 @endsection

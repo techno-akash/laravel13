@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="page-head">
-        <h1 style="margin:0;">{{ $attribute->exists ? 'Edit attribute' : 'Add attribute' }}</h1>
+        <h1>{{ $attribute->exists ? 'Edit attribute' : 'Add attribute' }}</h1>
         <a href="{{ route('admin.attributes.index') }}" class="btn ghost"><x-icon name="back" /> Back to attributes</a>
     </div>
 

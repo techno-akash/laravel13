@@ -6,15 +6,44 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CouponRequest;
 use App\Models\Coupon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class CouponController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $coupons = Coupon::query()->latest()->paginate(15);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', Rule::in(['active', 'expired', 'disabled'])],
+            'type' => ['nullable', Rule::in(['fixed', 'percent'])],
+            'sort' => ['nullable', Rule::in(['code', 'expires'])],
+        ]);
+        $search = $filters['q'] ?? '';
+        $type = $filters['type'] ?? null;
 
-        return view('admin.coupons.index', compact('coupons'));
+        $query = Coupon::query()
+            ->when($search !== '', fn (Builder $query): Builder => $query->whereLike('code', "%{$search}%"))
+            ->when($type !== null, fn (Builder $query): Builder => $query->where('type', $type));
+
+        match ($filters['status'] ?? null) {
+            'active' => $query->active(),
+            'expired' => $query->where('is_active', true)->where('expires_at', '<=', now()),
+            'disabled' => $query->where('is_active', false),
+            default => null,
+        };
+
+        match ($filters['sort'] ?? null) {
+            'code' => $query->orderBy('code'),
+            'expires' => $query->orderByRaw('case when expires_at is null then 1 else 0 end')->orderBy('expires_at'),
+            default => $query->latest(),
+        };
+
+        $coupons = $query->orderByDesc('id')->paginate(15)->withQueryString();
+
+        return view('admin.coupons.index', compact('coupons', 'filters'));
     }
 
     public function create(): View

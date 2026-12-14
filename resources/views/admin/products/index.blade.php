@@ -4,11 +4,30 @@
 
 @section('content')
     <div class="page-head">
-        <h1 style="margin:0;">Products</h1>
-        <a href="{{ route('admin.products.create') }}" class="btn primary"><x-icon name="plus" /> Add product</a>
+        <h1>Products</h1>
+        <a href="{{ route('admin.products.create') }}" class="btn primary"><x-icon name="plus" /> Add Product</a>
     </div>
 
-    <div class="table-wrap">
+    <x-admin-results :paginator="$products" label="Products" noun="product" empty="No matching products.">
+        <x-slot:controls>
+            <x-admin-table-filters :action="route('admin.products.index')" :filters="$filters"
+                placeholder="Search Name or Slug"
+                :sort-options="['' => 'Newest First', 'name' => 'Name A–Z', 'price-asc' => 'Lowest Price', 'price-desc' => 'Highest Price', 'stock' => 'Lowest Stock']">
+                <select name="category" aria-label="Category">
+                    <option value="">All Categories</option>
+                    <option value="0" @selected(($filters['category'] ?? '') === '0')>Uncategorized</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->id }}" @selected((string) ($filters['category'] ?? '') === (string) $category->id)>{{ $category->name }}</option>
+                    @endforeach
+                </select>
+                <select name="featured" aria-label="Featured status">
+                    <option value="">All Products</option>
+                    <option value="1" @selected(($filters['featured'] ?? '') === '1')>Featured</option>
+                    <option value="0" @selected(($filters['featured'] ?? '') === '0')>Not Featured</option>
+                </select>
+            </x-admin-table-filters>
+        </x-slot:controls>
+
         <table>
             <thead>
                 <tr>
@@ -22,7 +41,7 @@
                 </tr>
             </thead>
             <tbody>
-                @forelse ($products as $product)
+                @foreach ($products as $product)
                     <tr>
                         <td>
                             @php($img = $product->primaryImage())
@@ -48,14 +67,8 @@
                             </div>
                         </td>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="muted">No products yet.</td>
-                    </tr>
-                @endforelse
+                @endforeach
             </tbody>
         </table>
-    </div>
-
-    <div class="pagination">{{ $products->links() }}</div>
+    </x-admin-results>
 @endsection

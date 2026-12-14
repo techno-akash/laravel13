@@ -4,22 +4,34 @@
 
 @section('content')
     <div class="page-head">
-        <h1 style="margin:0;">Attributes</h1>
-        <a href="{{ route('admin.attributes.create') }}" class="btn primary"><x-icon name="plus" /> Add attribute</a>
+        <h1>Attributes</h1>
+        <a href="{{ route('admin.attributes.create') }}" class="btn primary"><x-icon name="plus" /> Add Attribute</a>
     </div>
 
-    <div class="table-wrap">
+    <x-admin-results :paginator="$attributes" label="Attributes" noun="attribute" empty="No matching attributes.">
+        <x-slot:controls>
+            <x-admin-table-filters :action="route('admin.attributes.index')" :filters="$filters"
+                placeholder="Search Name or Option"
+                :sort-options="['' => 'Name A–Z', 'name-desc' => 'Name Z–A', 'options' => 'Most Options']">
+                <select name="type" aria-label="Attribute type">
+                    <option value="">All Types</option>
+                    <option value="text" @selected(($filters['type'] ?? '') === 'text')>Text</option>
+                    <option value="color" @selected(($filters['type'] ?? '') === 'color')>Color</option>
+                </select>
+            </x-admin-table-filters>
+        </x-slot:controls>
+
         <table>
             <thead>
                 <tr>
                     <th>Name</th>
                     <th>Type</th>
                     <th>Options</th>
-                    <th></th>
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
-                @forelse ($attributes as $attribute)
+                @foreach ($attributes as $attribute)
                     <tr>
                         <td>{{ $attribute->name }}</td>
                         <td>{{ ucfirst($attribute->type) }}</td>
@@ -35,12 +47,8 @@
                             </div>
                         </td>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="4" class="muted">No attributes yet.</td>
-                    </tr>
-                @endforelse
+                @endforeach
             </tbody>
         </table>
-    </div>
+    </x-admin-results>
 @endsection

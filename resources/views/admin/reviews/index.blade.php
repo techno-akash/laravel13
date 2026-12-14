@@ -4,27 +4,32 @@
 
 @section('content')
     <div class="page-head">
-        <h1>Product reviews</h1>
+        <h1>Product Reviews</h1>
     </div>
 
-    <form class="filter-bar" method="GET" action="{{ route('admin.reviews.index') }}">
-        <input type="search" name="q" value="{{ $search }}" placeholder="Search by product" aria-label="Search by product">
-        <select name="status" aria-label="Review visibility">
-            <option value="">All reviews</option>
-            <option value="visible" @selected($status === 'visible')>Visible</option>
-            <option value="hidden" @selected($status === 'hidden')>Hidden</option>
-        </select>
-        <button type="submit" class="btn"><x-icon name="filter" /> Filter</button>
-        @if ($search !== '' || $status)
-            <a href="{{ route('admin.reviews.index') }}" class="btn ghost"><x-icon name="refresh" /> Reset</a>
-        @endif
-    </form>
+    <x-admin-results :paginator="$reviews" label="Product reviews" noun="review" empty="No matching reviews.">
+        <x-slot:controls>
+            <x-admin-table-filters :action="route('admin.reviews.index')" :filters="$filters"
+                placeholder="Search Product, Customer or Review"
+                :sort-options="['' => 'Newest First', 'oldest' => 'Oldest First', 'rating-desc' => 'Highest Rating', 'rating-asc' => 'Lowest Rating']">
+                <select name="status" aria-label="Review visibility">
+                    <option value="">All Reviews</option>
+                    <option value="visible" @selected(($filters['status'] ?? '') === 'visible')>Visible</option>
+                    <option value="hidden" @selected(($filters['status'] ?? '') === 'hidden')>Hidden</option>
+                </select>
+                <select name="rating" aria-label="Review rating">
+                    <option value="">All Ratings</option>
+                    @foreach (range(5, 1) as $rating)
+                        <option value="{{ $rating }}" @selected((int) ($filters['rating'] ?? 0) === $rating)>{{ $rating }} / 5</option>
+                    @endforeach
+                </select>
+            </x-admin-table-filters>
+        </x-slot:controls>
 
-    <div class="table-wrap">
         <table class="admin-review-table">
-            <thead><tr><th>Product</th><th>Rating and review</th><th>Customer</th><th>Status</th><th>Action</th></tr></thead>
+            <thead><tr><th>Product</th><th>Rating and review</th><th>Customer</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
-                @forelse ($reviews as $review)
+                @foreach ($reviews as $review)
                     <tr>
                         <td><a href="{{ route('products.show', $review->product) }}#reviews">{{ $review->product->name }}</a></td>
                         <td>
@@ -39,17 +44,13 @@
                                 @method('PATCH')
                                 <input type="hidden" name="is_visible" value="{{ $review->is_visible ? '0' : '1' }}">
                                 <button type="submit" class="btn small ghost">
-                                    {{ $review->is_visible ? 'Hide review' : 'Show review' }}
+                                    {{ $review->is_visible ? 'Hide Review' : 'Show Review' }}
                                 </button>
                             </form>
                         </td>
                     </tr>
-                @empty
-                    <tr><td colspan="5" class="muted">No matching reviews.</td></tr>
-                @endforelse
+                @endforeach
             </tbody>
         </table>
-    </div>
-
-    {{ $reviews->links() }}
+    </x-admin-results>
 @endsection

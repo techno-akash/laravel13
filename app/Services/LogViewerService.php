@@ -35,7 +35,7 @@ class LogViewerService
     }
 
     /** @return list<array{time: string, level: string, message: string}> */
-    public function entries(string $path, string $level): array
+    public function entries(string $path, string $level, string $search = ''): array
     {
         $content = $this->tail($path);
         preg_match_all(
@@ -52,10 +52,15 @@ class LogViewerService
                 continue;
             }
 
+            $message = $this->summarize($match['message']);
+            if ($search !== '' && mb_stripos($message, $search) === false) {
+                continue;
+            }
+
             $entries[] = [
                 'time' => $match['time'],
                 'level' => $severity,
-                'message' => $this->summarize($match['message']),
+                'message' => $message,
             ];
 
             if (count($entries) === self::ENTRY_LIMIT) {

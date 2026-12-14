@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="page-head">
-        <h1 style="margin:0;">Order #{{ $order->id }}</h1>
+        <h1>Order #{{ $order->id }}</h1>
         <a href="{{ route('orders.index') }}" class="btn ghost"><x-icon name="back" /> Back to orders</a>
     </div>
 

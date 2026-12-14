@@ -4,7 +4,7 @@
 
 @section('content')
     <div class="page-head">
-        <h1 style="margin:0;">Checkout</h1>
+        <h1>Checkout</h1>
         <a href="{{ route('cart.index') }}" class="btn ghost"><x-icon name="back" /> Back to cart</a>
     </div>
 

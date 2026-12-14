@@ -29,7 +29,7 @@
     @endphp
 
     <div class="page-head">
-        <h1 style="margin:0;">{{ $product->exists ? 'Edit product' : 'Add product' }}</h1>
+        <h1>{{ $product->exists ? 'Edit product' : 'Add product' }}</h1>
         <a href="{{ route('admin.products.index') }}" class="btn ghost"><x-icon name="back" /> Back to products</a>
     </div>
 

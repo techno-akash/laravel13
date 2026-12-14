@@ -5,14 +5,21 @@
 @section('content')
     <div class="page-head">
         <h1>Categories</h1>
-        <a href="{{ route('admin.categories.create') }}" class="btn primary"><x-icon name="plus" /> Add category</a>
+        <a href="{{ route('admin.categories.create') }}" class="btn primary"><x-icon name="plus" /> Add Category</a>
     </div>
 
-    <div class="table-wrap">
+    <x-admin-results :paginator="$categories" label="Categories" noun="category" empty="No matching categories.">
+        <x-slot:controls>
+            <x-admin-table-filters :action="route('admin.categories.index')" :filters="$filters"
+                placeholder="Search Name or Slug"
+                :sort-options="['' => 'Name A–Z', 'name-desc' => 'Name Z–A', 'products' => 'Most Products']">
+            </x-admin-table-filters>
+        </x-slot:controls>
+
         <table>
             <thead><tr><th>Category</th><th>Products</th><th>Actions</th></tr></thead>
             <tbody>
-                @forelse ($categories as $category)
+                @foreach ($categories as $category)
                     <tr>
                         <td>{{ $category->name }}</td>
                         <td>{{ $category->products_count }}</td>
@@ -27,12 +34,8 @@
                             </div>
                         </td>
                     </tr>
-                @empty
-                    <tr><td colspan="3" class="muted">No categories yet.</td></tr>
-                @endforelse
+                @endforeach
             </tbody>
         </table>
-    </div>
-
-    {{ $categories->links() }}
+    </x-admin-results>
 @endsection

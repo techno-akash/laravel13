@@ -3,6 +3,8 @@
 use App\Models\Attribute;
 use App\Models\AttributeValue;
 use App\Models\Category;
+use App\Models\ContentPage;
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductReview;
@@ -450,4 +452,154 @@ test('customers cannot access review moderation for their own review', function 
     $this->patch(route('admin.reviews.update', $review), ['is_visible' => 0])->assertForbidden();
 
     $this->assertDatabaseHas('product_reviews', ['id' => $review->id, 'is_visible' => true]);
+});
+
+test('product pagination keeps search category featured and sort selections', function () {
+    $category = Category::factory()->create();
+    $products = collect(range(1, 16))->map(fn (int $price): Product => Product::factory()->create([
+        'name' => "Desk Accessory {$price}",
+        'category_id' => $category->id,
+        'price' => $price,
+        'is_featured' => false,
+    ]));
+    Product::factory()->for($category)->create(['name' => 'Desk Featured', 'is_featured' => true]);
+    Product::factory()->create(['name' => 'Desk Uncategorized', 'is_featured' => false]);
+
+    $filters = ['category' => $category->id, 'featured' => '0', 'q' => 'desk', 'sort' => 'price-asc'];
+    $response = $this->actingAs(adminUser())->get(route('admin.products.index', $filters))->assertOk();
+
+    expect($response->viewData('products')->pluck('id')->all())->toBe($products->take(15)->pluck('id')->all());
+    $response->assertSee(route('admin.products.index', $filters + ['page' => 2]));
+
+    $secondPage = $this->get(route('admin.products.index', $filters + ['page' => 2]))->assertOk();
+    expect($secondPage->viewData('products')->pluck('id')->all())->toBe([$products->last()->id]);
+
+    $uncategorized = $this->get(route('admin.products.index', ['q' => 'desk', 'category' => 0]))->assertOk();
+    expect($uncategorized->viewData('products')->pluck('name')->all())->toBe(['Desk Uncategorized']);
+});
+
+test('attributes paginate and search option values within an attribute type', function () {
+    foreach (range(1, 16) as $number) {
+        $attribute = Attribute::query()->create([
+            'name' => sprintf('Size %02d', $number),
+            'slug' => "size-{$number}",
+            'type' => 'text',
+        ]);
+        $attribute->values()->create(['value' => 'Small']);
+    }
+    Attribute::query()->create(['name' => 'Small Color', 'slug' => 'small-color', 'type' => 'color']);
+    $filters = ['q' => 'small', 'type' => 'text', 'sort' => 'name-desc'];
+
+    $response = $this->actingAs(adminUser())
+        ->get(route('admin.attributes.index', $filters + ['page' => 2]))
+        ->assertOk()
+        ->assertSee('Size 01')
+        ->assertDontSee('Size 02')
+        ->assertDontSee('Small Color');
+
+    expect($response->viewData('attributes')->total())->toBe(16);
+});
+
+test('categories sort matching names and slugs by product count', function () {
+    $small = Category::factory()->create(['name' => 'A Fixtures', 'slug' => 'shop-fixtures']);
+    $large = Category::factory()->create(['name' => 'Z Shop', 'slug' => 'z-shop']);
+    Category::factory()->create(['name' => 'Other', 'slug' => 'other']);
+    Product::factory()->count(2)->for($large)->create();
+
+    $response = $this->actingAs(adminUser())
+        ->get(route('admin.categories.index', ['q' => 'shop', 'sort' => 'products']))->assertOk();
+
+    expect($response->viewData('categories')->pluck('id')->all())->toBe([$large->id, $small->id]);
+});
+
+test('page search and publication filters apply before title sorting', function () {
+    $first = ContentPage::factory()->create(['title' => 'A Help', 'is_published' => true]);
+    $last = ContentPage::factory()->create(['title' => 'Z Help', 'is_published' => true]);
+    ContentPage::factory()->create(['title' => 'Draft Help', 'is_published' => false]);
+
+    $response = $this->actingAs(adminUser())
+        ->get(route('admin.pages.index', ['q' => 'help', 'status' => 'published', 'sort' => 'title']))->assertOk();
+
+    expect($response->viewData('pages')->pluck('id')->all())->toBe([$first->id, $last->id]);
+});
+
+test('coupon status separates expired coupons from active and disabled coupons', function () {
+    Coupon::factory()->create(['code' => 'WIN-ACTIVE', 'expires_at' => now()->addDay()]);
+    Coupon::factory()->create(['code' => 'WIN-EXPIRED', 'expires_at' => now()->subDay()]);
+    Coupon::factory()->create(['code' => 'WIN-DISABLED', 'expires_at' => now()->subDay(), 'is_active' => false]);
+
+    $this->actingAs(adminUser())
+        ->get(route('admin.coupons.index', ['q' => 'win', 'status' => 'expired', 'type' => 'fixed']))
+        ->assertOk()
+        ->assertSee('WIN-EXPIRED')
+        ->assertDontSee('WIN-ACTIVE')
+        ->assertDontSee('WIN-DISABLED');
+});
+
+test('review search groups customer and comment matches inside rating and visibility filters', function () {
+    $customer = User::factory()->create(['name' => 'River Lane']);
+    $byCustomer = ProductReview::factory()->for($customer)->create(['rating' => 5, 'comment' => 'Well made']);
+    $byComment = ProductReview::factory()->create(['rating' => 5, 'comment' => 'Used by the river']);
+    ProductReview::factory()->for($customer)->create(['rating' => 2, 'comment' => 'Poor fit']);
+    $hidden = ProductReview::factory()->for($customer)->create(['rating' => 5, 'comment' => 'Hidden match']);
+    $hidden->forceFill(['is_visible' => false])->save();
+
+    $response = $this->actingAs(adminUser())
+        ->get(route('admin.reviews.index', ['q' => 'river', 'status' => 'visible', 'rating' => '5']))
+        ->assertOk();
+
+    expect($response->viewData('reviews')->pluck('id')->sort()->values()->all())
+        ->toBe([$byCustomer->id, $byComment->id]);
+});
+
+test('order search accepts a displayed order number and combines it with payment status', function () {
+    $order = Order::query()->create([
+        'name' => 'Customer Example',
+        'email' => 'customer@example.test',
+        'phone' => '5550101',
+        'address' => '1 Example Street',
+        'payment_method' => 'paypal',
+        'payment_status' => 'paid',
+        'subtotal' => 60,
+        'total' => 60,
+    ]);
+
+    $this->actingAs(adminUser())
+        ->get(route('admin.orders.index', ['q' => '#'.$order->id, 'payment' => 'paid']))
+        ->assertOk()
+        ->assertSee('Customer Example');
+
+    $this->get(route('admin.orders.index', ['q' => '#'.$order->id, 'payment' => 'pending']))
+        ->assertOk()
+        ->assertDontSee('Customer Example');
+});
+
+test('dashboard pagination and order item pagination keep the complete order totals', function () {
+    $orders = collect(range(1, 11))->map(fn (int $number): Order => Order::query()->create([
+        'name' => "Example Customer {$number}",
+        'email' => "customer{$number}@example.test",
+        'phone' => '5550101',
+        'address' => '1 Example Street',
+        'payment_method' => 'cod',
+        'subtotal' => 160,
+        'total' => 160,
+    ]));
+    $order = $orders->first();
+    $order->items()->createMany(collect(range(1, 16))->map(fn (int $number): array => [
+        'product_name' => sprintf('Item %02d', $number),
+        'price' => 10,
+        'quantity' => 1,
+        'subtotal' => 10,
+    ])->all());
+
+    $dashboard = $this->actingAs(adminUser())
+        ->get(route('admin.dashboard', ['page' => 2]))
+        ->assertOk();
+    expect($dashboard->viewData('recentOrders')->pluck('id')->all())->toBe([$order->id]);
+
+    $this->get(route('admin.orders.show', ['order' => $order, 'page' => 2]))
+        ->assertOk()
+        ->assertSee('Item 16')
+        ->assertDontSee('Item 15')
+        ->assertSee('$160.00');
 });

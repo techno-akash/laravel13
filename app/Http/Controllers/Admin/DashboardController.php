@@ -19,7 +19,7 @@ class DashboardController extends Controller
             'revenue' => (float) Order::query()->where('payment_status', 'paid')->sum('total'),
         ];
 
-        $recentOrders = Order::query()->with('items')->latest()->take(10)->get();
+        $recentOrders = Order::query()->latest()->orderByDesc('id')->paginate(10)->fragment('recent-orders');
 
         return view('admin.dashboard', compact('stats', 'recentOrders'));
     }

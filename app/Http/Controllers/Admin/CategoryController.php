@@ -6,15 +6,35 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CategoryRequest;
 use App\Models\Category;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $categories = Category::query()->withCount('products')->orderBy('name')->paginate(15);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:255'],
+            'sort' => ['nullable', Rule::in(['name-desc', 'products'])],
+        ]);
+        $search = $filters['q'] ?? '';
 
-        return view('admin.categories.index', compact('categories'));
+        $query = Category::query()->withCount('products')
+            ->when($search !== '', fn (Builder $query): Builder => $query
+                ->where(fn (Builder $matches): Builder => $matches
+                    ->whereLike('name', "%{$search}%")->orWhereLike('slug', "%{$search}%")));
+
+        match ($filters['sort'] ?? null) {
+            'name-desc' => $query->orderByDesc('name'),
+            'products' => $query->orderByDesc('products_count')->orderBy('name'),
+            default => $query->orderBy('name'),
+        };
+
+        $categories = $query->orderBy('id')->paginate(15)->withQueryString();
+
+        return view('admin.categories.index', compact('categories', 'filters'));
     }
 
     public function create(): View
