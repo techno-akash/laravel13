@@ -3,7 +3,7 @@
 
 Hi {{ $order->name }},
 
-Order **#{{ $order->id }}** was delivered@if ($order->delivered_at) on {{ $order->delivered_at->format('M j, Y') }}@endif. We hope you love it.
+Order **#{{ $order->id }}** was delivered{{ $order->delivered_at ? ' on '.$order->delivered_at->format('M j, Y') : '' }}. We hope you love it.
 
 @include('emails.orders.partials.items', ['order' => $order])
 
