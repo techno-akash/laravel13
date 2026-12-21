@@ -37,7 +37,13 @@ class CheckoutController extends Controller
 
     public function store(CheckoutRequest $request): RedirectResponse
     {
-        $order = $this->orders->place($request->user(), $request->validated());
+        $data = $request->validated();
+
+        if ($data['payment_method'] === 'paypal' && ! $this->paypal->configured() && app()->environment('production')) {
+            return back()->withInput()->with('error', 'PayPal is not available right now. Please choose cash on delivery or try again later.');
+        }
+
+        $order = $this->orders->place($request->user(), $data);
 
         if ($order->payment_method === 'cod') {
             $this->cart->clear();

@@ -38,6 +38,18 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->input('email').'|'.$request->ip());
         });
 
+        RateLimiter::for('reviews', function (Request $request) {
+            return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
+
+        RateLimiter::for('coupons', function (Request $request) {
+            return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
+
+        RateLimiter::for('checkout', function (Request $request) {
+            return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
+        });
+
         View::composer('layouts.app', function ($view) {
             $settings = Setting::query()->whereIn('key', [
                 'marquee_text', 'seo_home_title', 'seo_home_description', 'seo_share_image', 'seo_noindex',

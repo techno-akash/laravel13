@@ -109,6 +109,32 @@ p {
     width: 100%;
 }
 
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+
+.google-login-btn .google-icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+
 .actions {
     display: flex;
     align-items: center;

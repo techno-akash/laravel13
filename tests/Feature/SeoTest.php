@@ -79,11 +79,17 @@ test('sitemap includes canonical public urls and excludes draft and empty catego
     ContentPage::factory()->create(['slug' => 'draft']);
 
     $response = $this->get('/sitemap.xml')->assertOk();
-    $xml = simplexml_load_string($response->streamedContent());
+    $content = $response->streamedContent();
+    $xml = simplexml_load_string($content);
     expect(array_map('strval', iterator_to_array($xml->url, false)))->toHaveCount(4);
     expect(array_map(fn ($url): string => (string) $url->loc, iterator_to_array($xml->url, false)))
         ->toBe(['https://shop.example.com/', 'https://shop.example.com/?category=audio', 'https://shop.example.com/products/headphones', 'https://shop.example.com/pages/about']);
-    $this->get('/robots.txt')->assertSee('Sitemap: https://shop.example.com/sitemap.xml');
+    expect($content)->toContain('<lastmod>');
+    $this->get('/robots.txt')
+        ->assertSee('Disallow: /admin')
+        ->assertSee('Disallow: /checkout')
+        ->assertSee('Disallow: /orders')
+        ->assertSee('Sitemap: https://shop.example.com/sitemap.xml');
 });
 
 test('search and cart stay out of indexing and site settings can pause indexing across the storefront', function () {
@@ -116,5 +122,37 @@ test('site settings update the homepage banner, search snippet and social image'
         ->assertSee('Find everyday workspace essentials.')
         ->assertSee('<title>Desk and audio essentials · Northline</title>', false)
         ->assertSee('<meta name="description" content="Browse desk and audio essentials at Northline.">', false)
-        ->assertSee('<meta property="og:image" content="https://shop.example.com/social.jpg">', false);
+        ->assertSee('<meta property="og:image" content="https://shop.example.com/social.jpg">', false)
+        ->assertSee('<meta name="twitter:card" content="summary_large_image">', false)
+        ->assertSee('<meta name="twitter:title" content="Desk and audio essentials · Northline">', false);
+});
+
+test('catalog pages render a single h1 heading when there is no featured product', function () {
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('<h1 id="catalog-heading">All products</h1>', false);
+
+    $category = Category::factory()->create(['name' => 'Audio', 'slug' => 'audio']);
+    Product::factory()->for($category)->create();
+
+    $this->get(route('home', ['category' => 'audio']))
+        ->assertOk()
+        ->assertSee('<h1 id="catalog-heading">Audio</h1>', false)
+        ->assertDontSee('<h2 id="catalog-heading">', false);
+});
+
+test('social metadata uses page-specific open graph types', function () {
+    config(['app.url' => 'https://shop.example.com']);
+
+    $this->get('/')
+        ->assertSee('<meta property="og:type" content="website">', false)
+        ->assertSee('<meta name="twitter:card" content="summary">', false);
+
+    $product = Product::factory()->create(['slug' => 'desk-lamp']);
+    $this->get(route('products.show', $product->slug))
+        ->assertSee('<meta property="og:type" content="product">', false);
+
+    $page = ContentPage::factory()->create(['slug' => 'about', 'is_published' => true]);
+    $this->get(route('pages.show', $page->slug))
+        ->assertSee('<meta property="og:type" content="article">', false);
 });

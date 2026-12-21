@@ -18,7 +18,7 @@
     @endif
     @if (filled($seo['canonical'] ?? null))
         <link rel="canonical" href="{{ $seo['canonical'] }}">
-        <meta property="og:type" content="website">
+        <meta property="og:type" content="{{ $seo['og_type'] ?? 'website' }}">
         <meta property="og:site_name" content="{{ $siteName }}">
         <meta property="og:title" content="{{ $title }}">
         <meta property="og:url" content="{{ $seo['canonical'] }}">
@@ -27,12 +27,14 @@
         @endif
         @if (filled($seo['image'] ?? null))
             <meta property="og:image" content="{{ $seo['image'] }}">
-            <meta name="twitter:card" content="summary_large_image">
-            <meta name="twitter:title" content="{{ $title }}">
+        @endif
+        <meta name="twitter:card" content="{{ filled($seo['image'] ?? null) ? 'summary_large_image' : 'summary' }}">
+        <meta name="twitter:title" content="{{ $title }}">
+        @if (filled($seo['description'] ?? null))
+            <meta name="twitter:description" content="{{ $seo['description'] }}">
+        @endif
+        @if (filled($seo['image'] ?? null))
             <meta name="twitter:image" content="{{ $seo['image'] }}">
-            @if (filled($seo['description'] ?? null))
-                <meta name="twitter:description" content="{{ $seo['description'] }}">
-            @endif
         @endif
     @endif
     @if (! $seo['noindex'] && ! empty($seo['schema']))

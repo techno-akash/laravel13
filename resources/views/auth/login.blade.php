@@ -37,6 +37,8 @@
                 </div>
             </form>
 
+            @include('partials.google-login')
+
             <p class="muted center-text" style="margin:16px 0 0;">
                 New here? <a href="{{ route('register') }}">Create an account</a>
             </p>

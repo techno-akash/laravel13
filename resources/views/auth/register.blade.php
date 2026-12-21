@@ -53,6 +53,8 @@
                 <button type="submit" class="btn primary block"><x-icon name="plus" /> Create account</button>
             </form>
 
+            @include('partials.google-login')
+
             <p class="muted center-text" style="margin:16px 0 0;">
                 Already have an account? <a href="{{ route('login') }}">Login</a>
             </p>

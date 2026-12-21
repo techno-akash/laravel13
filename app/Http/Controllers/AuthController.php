@@ -24,6 +24,7 @@ class AuthController extends Controller
         $user = $this->authService->register($request->validated());
 
         Auth::login($user);
+        $request->session()->regenerate();
 
         return redirect()->intended(route('home'))->with('success', 'Account created successfully.');
     }

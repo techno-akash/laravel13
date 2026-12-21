@@ -76,6 +76,7 @@ class SeoService
             'title' => $product->seo_title ?? $product->name,
             'description' => $description,
             'canonical' => $canonical,
+            'og_type' => 'product',
             'image' => $imageUrl,
             'schema' => isset($schema['offers']) || isset($schema['aggregateRating']) ? $schema : null,
         ];

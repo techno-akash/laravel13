@@ -45,7 +45,11 @@
 
     <section class="catalog-section" aria-labelledby="catalog-heading">
         <div class="catalog-heading">
-            <h2 id="catalog-heading">{{ $category?->name ?? ($search === '' ? 'All products' : 'Search results') }}</h2>
+            @if ($featured->isEmpty())
+                <h1 id="catalog-heading">{{ $category?->name ?? ($search === '' ? 'All products' : 'Search results') }}</h1>
+            @else
+                <h2 id="catalog-heading">{{ $category?->name ?? ($search === '' ? 'All products' : 'Search results') }}</h2>
+            @endif
             @if ($search !== '')
                 <span class="muted">“{{ $search }}”</span>
             @endif

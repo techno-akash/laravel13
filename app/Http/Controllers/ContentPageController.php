@@ -18,6 +18,7 @@ class ContentPageController extends Controller
                 'title' => $page->seo_title ?? $page->title,
                 'description' => $seo->description($page->seo_description ?? $page->body),
                 'canonical' => $seo->route('pages.show', ['page' => $page->slug]),
+                'og_type' => 'article',
             ],
         ]);
     }
