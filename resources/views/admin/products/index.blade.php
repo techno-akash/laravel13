@@ -11,7 +11,7 @@
     <x-admin-results :paginator="$products" label="Products" noun="product" empty="No matching products.">
         <x-slot:controls>
             <x-admin-table-filters :action="route('admin.products.index')" :filters="$filters"
-                placeholder="Search Name or Slug"
+                placeholder="Search Name, Slug or SKU"
                 :sort-options="['' => 'Newest First', 'name' => 'Name A–Z', 'price-asc' => 'Lowest Price', 'price-desc' => 'Highest Price', 'stock' => 'Lowest Stock']">
                 <select name="category" aria-label="Category">
                     <option value="">All Categories</option>
@@ -33,6 +33,7 @@
                 <tr>
                     <th>Image</th>
                     <th>Name</th>
+                    <th>SKU</th>
                     <th>Category</th>
                     <th>Price</th>
                     <th>Stock</th>
@@ -52,6 +53,7 @@
                             @endif
                         </td>
                         <td>{{ $product->name }}</td>
+                        <td>{{ $product->sku ?: '—' }}</td>
                         <td>{{ $product->category?->name ?? 'Uncategorized' }}</td>
                         <td>${{ number_format((float) $product->price, 2) }}</td>
                         <td>{{ $product->stock }}</td>

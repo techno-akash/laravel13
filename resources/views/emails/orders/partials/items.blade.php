@@ -10,4 +10,10 @@
 @if ((float) $order->discount > 0)
 **Discount:** -${{ number_format((float) $order->discount, 2) }}  
 @endif
+@if ((float) $order->shipping > 0)
+**Shipping:** ${{ number_format((float) $order->shipping, 2) }}  
+@endif
+@if ((float) $order->tax > 0)
+**Tax:** ${{ number_format((float) $order->tax, 2) }}  
+@endif
 **Total:** ${{ number_format((float) $order->total, 2) }}

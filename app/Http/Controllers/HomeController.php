@@ -10,6 +10,8 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class HomeController extends Controller
 {
@@ -18,18 +20,33 @@ class HomeController extends Controller
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:255'],
+            'sort' => ['nullable', Rule::in(['newest', 'price-asc', 'price-desc', 'name'])],
+            'min_price' => ['nullable', 'numeric', 'min:0'],
+            'max_price' => ['nullable', 'numeric', 'min:0'],
         ]);
         $search = trim($data['q'] ?? '');
         $category = isset($data['category']) ? Category::query()->where('slug', $data['category'])->firstOrFail() : null;
         $categories = Category::query()->has('products')->orderBy('name')->get();
+        $sort = $data['sort'] ?? null;
+        $minPrice = isset($data['min_price']) ? (float) $data['min_price'] : null;
+        $maxPrice = isset($data['max_price']) ? (float) $data['max_price'] : null;
+
+        if ($minPrice !== null && $maxPrice !== null && $minPrice > $maxPrice) {
+            throw ValidationException::withMessages([
+                'max_price' => 'Max price must be greater than or equal to min price.',
+            ]);
+        }
 
         $featured = $search === '' && $category === null
             ? Product::query()->with('images')->where('is_featured', true)->latest()->limit(8)->get()
             : collect();
 
-        $products = $this->matchingProducts($search)
+        $productQuery = $this->matchingProducts($search)
             ->when($category, fn (Builder $query, Category $selected): Builder => $query->where('category_id', $selected->id))
-            ->latest()
+            ->when($minPrice !== null, fn (Builder $query): Builder => $query->where('price', '>=', $minPrice))
+            ->when($maxPrice !== null, fn (Builder $query): Builder => $query->where('price', '<=', $maxPrice));
+
+        $products = $this->applySort($productQuery, $sort)
             ->paginate(12)
             ->withQueryString();
 
@@ -41,7 +58,8 @@ class HomeController extends Controller
             $parameters['page'] = $products->currentPage();
         }
 
-        $noindex = $search !== '' || $products->currentPage() > $products->lastPage() || ($category && $products->isEmpty());
+        $hasActiveFilters = $search !== '' || $minPrice !== null || $maxPrice !== null || filled($sort);
+        $noindex = $hasActiveFilters || $products->currentPage() > $products->lastPage() || ($category && $products->isEmpty());
         $seo = [
             'title' => $category?->seo_title ?? $category?->name,
             'description' => $category ? ($category->seo_description ?? "Browse {$category->name} products at ".config('app.store_name').'.') : null,
@@ -55,7 +73,7 @@ class HomeController extends Controller
 
         $banner = $featured->isEmpty() ? collect() : Setting::query()->whereIn('key', ['banner_title', 'banner_description'])->pluck('value', 'key');
 
-        return view('home', compact('category', 'categories', 'featured', 'products', 'search', 'seo', 'banner'));
+        return view('home', compact('category', 'categories', 'featured', 'products', 'search', 'seo', 'banner', 'sort', 'minPrice', 'maxPrice'));
     }
 
     public function suggestions(Request $request): Response
@@ -81,9 +99,21 @@ class HomeController extends Controller
             ->with('images')
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $query) use ($search): void {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('description', 'like', "%{$search}%");
+                    $query->whereLike('name', "%{$search}%")
+                        ->orWhereLike('description', "%{$search}%")
+                        ->orWhereLike('sku', "%{$search}%");
                 });
             });
+    }
+
+    /** @param Builder<Product> $query */
+    private function applySort(Builder $query, ?string $sort): Builder
+    {
+        return match ($sort) {
+            'price-asc' => $query->orderBy('price')->orderBy('id'),
+            'price-desc' => $query->orderByDesc('price')->orderByDesc('id'),
+            'name' => $query->orderBy('name')->orderBy('id'),
+            default => $query->latest()->orderByDesc('id'),
+        };
     }
 }

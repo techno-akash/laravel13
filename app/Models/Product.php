@@ -18,6 +18,7 @@ class Product extends Model
     protected $fillable = [
         'name',
         'slug',
+        'sku',
         'description',
         'price',
         'compare_at_price',

@@ -87,6 +87,8 @@ class CouponController extends Controller
             'type' => $request->validated('type'),
             'value' => $request->validated('value'),
             'min_total' => $request->validated('min_total') ?? 0,
+            'usage_limit' => $request->filled('usage_limit') ? (int) $request->validated('usage_limit') : null,
+            'per_user_limit' => $request->filled('per_user_limit') ? (int) $request->validated('per_user_limit') : null,
             'expires_at' => $request->validated('expires_at'),
             'is_active' => $request->boolean('is_active'),
         ];

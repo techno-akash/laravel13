@@ -34,6 +34,7 @@
                     <th>Type</th>
                     <th>Value</th>
                     <th>Min total</th>
+                    <th>Usage</th>
                     <th>Expires</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -46,6 +47,7 @@
                         <td>{{ $coupon->type }}</td>
                         <td>{{ $coupon->type === 'percent' ? $coupon->value.'%' : '$'.$coupon->value }}</td>
                         <td>${{ number_format((float) $coupon->min_total, 2) }}</td>
+                        <td>{{ $coupon->used_count }} / {{ $coupon->usage_limit ?? '∞' }}</td>
                         <td>{{ $coupon->expires_at?->format('Y-m-d') ?? '—' }}</td>
                         <td>{{ ! $coupon->is_active ? 'Disabled' : ($coupon->expires_at?->isPast() ? 'Expired' : 'Active') }}</td>
                         <td>

@@ -51,6 +51,13 @@
                     </div>
 
                     <div class="field">
+                        <label>SKU</label>
+                        <input type="text" name="sku" maxlength="100" value="{{ old('sku', $product->sku) }}" placeholder="e.g. SKU-1001">
+                        <small class="muted">Optional unique stock keeping unit. Shoppers can search by SKU.</small>
+                        @error('sku') <small>{{ $message }}</small> @enderror
+                    </div>
+
+                    <div class="field">
                         <label>Description</label>
                         <textarea name="description" rows="4">{{ old('description', $product->description) }}</textarea>
                         @error('description') <small>{{ $message }}</small> @enderror

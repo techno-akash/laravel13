@@ -44,6 +44,8 @@
             <div class="summary" style="margin-top:16px;">
                 <div class="line"><span>Subtotal</span><span>${{ number_format((float) $order->subtotal, 2) }}</span></div>
                 <div class="line"><span>Discount</span><span>-${{ number_format((float) $order->discount, 2) }}</span></div>
+                <div class="line"><span>Shipping</span><span>{{ (float) $order->shipping > 0 ? '$'.number_format((float) $order->shipping, 2) : 'Free' }}</span></div>
+                <div class="line"><span>Tax</span><span>${{ number_format((float) $order->tax, 2) }}</span></div>
                 <div class="line total"><span>Total</span><span>${{ number_format((float) $order->total, 2) }}</span></div>
             </div>
 

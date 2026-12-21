@@ -47,6 +47,9 @@
                                 <form action="{{ route('cart.update', $item['slug']) }}" method="POST" class="qty-form">
                                     @csrf
                                     @method('PATCH')
+                                    @if (!empty($item['variation_id']))
+                                        <input type="hidden" name="variation_id" value="{{ $item['variation_id'] }}">
+                                    @endif
                                     <input type="number" name="quantity" value="{{ $item['quantity'] }}" min="1">
                                     <button type="submit" class="btn small"><x-icon name="refresh" /> Update</button>
                                 </form>
@@ -56,6 +59,9 @@
                                 <form action="{{ route('cart.remove', $item['slug']) }}" method="POST">
                                     @csrf
                                     @method('DELETE')
+                                    @if (!empty($item['variation_id']))
+                                        <input type="hidden" name="variation_id" value="{{ $item['variation_id'] }}">
+                                    @endif
                                     <button type="submit" class="btn small ghost"><x-icon name="trash" /> Remove</button>
                                 </form>
                             </td>
@@ -89,6 +95,8 @@
                 <h3>Summary</h3>
                 <div class="line"><span>Subtotal</span><span>${{ number_format($subtotal, 2) }}</span></div>
                 <div class="line"><span>Discount</span><span>-${{ number_format($discount, 2) }}</span></div>
+                <div class="line"><span>Shipping</span><span>{{ $shipping > 0 ? '$'.number_format($shipping, 2) : 'Free' }}</span></div>
+                <div class="line"><span>Tax</span><span>${{ number_format($tax, 2) }}</span></div>
                 <div class="line total"><span>Total</span><span>${{ number_format($total, 2) }}</span></div>
 
                 <a href="{{ route('checkout.index') }}" class="btn primary block" style="margin-top:14px;">Checkout <x-icon name="forward" /></a>

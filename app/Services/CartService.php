@@ -5,24 +5,40 @@ namespace App\Services;
 use App\Models\Coupon;
 use App\Models\Product;
 use App\Models\ProductVariation;
+use App\Models\Setting;
+use Illuminate\Support\Facades\Auth;
 
 class CartService
 {
     /**
-     * @return array<int, array{id: int, name: string, slug: string, price: float, image: string|null, quantity: int, variation_id?: int|null, variation_label?: string|null}>
+     * @return array<string, array{key: string, id: int, name: string, slug: string, price: float, image: string|null, quantity: int, variation_id?: int|null, variation_label?: string|null}>
      */
     public function items(): array
     {
-        return session('cart', []);
+        $items = [];
+
+        foreach (session('cart', []) as $item) {
+            if (! is_array($item) || ! isset($item['id'])) {
+                continue;
+            }
+
+            $variationId = filled($item['variation_id'] ?? null) ? (int) $item['variation_id'] : null;
+            $key = $this->itemKey((int) $item['id'], $variationId);
+            $item['key'] = $key;
+            $item['variation_id'] = $variationId;
+            $items[$key] = $item;
+        }
+
+        return $items;
     }
 
     /**
-     * @return array<int, array{id: int, name: string, slug: string, price: float, image: string|null, quantity: int, variation_id?: int|null, variation_label?: string|null}>
+     * @return array<string, array{key: string, id: int, name: string, slug: string, price: float, image: string|null, quantity: int, variation_id?: int|null, variation_label?: string|null}>
      */
     public function itemsWithImages(): array
     {
         $items = $this->items();
-        $variationIds = array_filter(array_column($items, 'variation_id'));
+        $variationIds = array_values(array_filter(array_column($items, 'variation_id')));
 
         if ($variationIds === []) {
             return $items;
@@ -46,67 +62,69 @@ class CartService
         }
 
         $cart = $this->items();
-        $existing = $cart[$product->id] ?? null;
+        $key = $this->itemKey($product->id, $variation?->id);
 
-        if ($existing && (int) ($existing['variation_id'] ?? 0) !== (int) ($variation?->id ?? 0)) {
-            $existing['quantity'] = 0;
-        }
-
-        $entry = $existing ?? [
+        $entry = $cart[$key] ?? [
+            'key' => $key,
             'id' => $product->id,
             'name' => $product->name,
             'slug' => $product->slug,
             'price' => (float) $product->price,
             'image' => $product->primaryImage()?->path,
             'quantity' => 0,
-            'variation_id' => null,
-            'variation_label' => null,
+            'variation_id' => $variation?->id,
+            'variation_label' => $variation?->optionLabel(),
         ];
 
         $entry['price'] = (float) ($variation?->price ?? $product->price);
         $entry['variation_id'] = $variation?->id;
         $entry['variation_label'] = $variation?->optionLabel();
-        $entry['quantity'] = min($entry['quantity'] + max(1, $quantity), $stock);
+        $entry['quantity'] = min((int) $entry['quantity'] + max(1, $quantity), $stock);
 
-        $cart[$product->id] = $entry;
+        $cart[$key] = $entry;
 
         session(['cart' => $cart]);
     }
 
-    public function update(Product $product, int $quantity): void
+    public function update(Product $product, int $quantity, ?int $variationId = null): void
     {
         $cart = $this->items();
+        $key = $this->itemKey($product->id, $variationId);
 
-        if (! isset($cart[$product->id])) {
+        if (! isset($cart[$key])) {
             return;
         }
 
         if ($quantity <= 0) {
-            unset($cart[$product->id]);
+            unset($cart[$key]);
         } else {
             $max = $product->stock;
-            $variationId = $cart[$product->id]['variation_id'] ?? null;
 
-            if ($variationId) {
+            if ($variationId !== null) {
                 $variation = ProductVariation::query()
                     ->where('product_id', $product->id)
                     ->find($variationId);
 
-                if ($variation) {
-                    $max = $variation->stock;
+                if (! $variation) {
+                    unset($cart[$key]);
+                    session(['cart' => $cart]);
+
+                    return;
                 }
+
+                $max = $variation->stock;
             }
 
-            $cart[$product->id]['quantity'] = min($quantity, $max);
+            $cart[$key]['quantity'] = max(1, min($quantity, $max));
         }
 
         session(['cart' => $cart]);
     }
 
-    public function remove(Product $product): void
+    public function remove(Product $product, ?int $variationId = null): void
     {
         $cart = $this->items();
-        unset($cart[$product->id]);
+        unset($cart[$this->itemKey($product->id, $variationId)]);
         session(['cart' => $cart]);
     }
 
@@ -151,12 +169,51 @@ class CartService
 
         $subtotal = $this->subtotal();
 
-        return $coupon->isValidFor($subtotal) ? $coupon->discountFor($subtotal) : 0.0;
+        return $coupon->isValidFor($subtotal, Auth::user()) ? $coupon->discountFor($subtotal) : 0.0;
+    }
+
+    public function shipping(): float
+    {
+        if ($this->items() === []) {
+            return 0.0;
+        }
+
+        return $this->shippingFor(max(0, $this->subtotal() - $this->discount()));
+    }
+
+    public function shippingFor(float $merchandiseTotal): float
+    {
+        $flatRate = max(0, (float) Setting::get('shipping_flat_rate', '0'));
+        $freeThreshold = (float) Setting::get('free_shipping_threshold', '0');
+
+        if ($freeThreshold > 0 && $merchandiseTotal >= $freeThreshold) {
+            return 0.0;
+        }
+
+        return round($flatRate, 2);
+    }
+
+    public function tax(): float
+    {
+        return $this->taxFor(max(0, $this->subtotal() - $this->discount()));
+    }
+
+    public function taxFor(float $merchandiseTotal): float
+    {
+        $rate = max(0, (float) Setting::get('tax_rate', '0'));
+
+        if ($rate === 0.0) {
+            return 0.0;
+        }
+
+        return round($merchandiseTotal * ($rate / 100), 2);
     }
 
     public function total(): float
     {
-        return round(max(0, $this->subtotal() - $this->discount()), 2);
+        $merchandiseTotal = max(0, $this->subtotal() - $this->discount());
+
+        return round($merchandiseTotal + $this->shipping() + $this->tax(), 2);
     }
 
     /**
@@ -170,7 +227,7 @@ class CartService
             return 'Invalid coupon code.';
         }
 
-        if (! $coupon->isValidFor($this->subtotal())) {
+        if (! $coupon->isValidFor($this->subtotal(), Auth::user())) {
             return 'This coupon is not valid for your current cart.';
         }
 
@@ -182,5 +239,10 @@ class CartService
     public function removeCoupon(): void
     {
         session()->forget('coupon');
+    }
+
+    private function itemKey(int $productId, ?int $variationId = null): string
+    {
+        return $productId.':'.($variationId ?? 0);
     }
 }

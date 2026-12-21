@@ -18,6 +18,8 @@ class CartController extends Controller
             'items' => $this->cart->itemsWithImages(),
             'subtotal' => $this->cart->subtotal(),
             'discount' => $this->cart->discount(),
+            'shipping' => $this->cart->shipping(),
+            'tax' => $this->cart->tax(),
             'total' => $this->cart->total(),
             'coupon' => $this->cart->coupon(),
         ]);
@@ -49,14 +51,30 @@ class CartController extends Controller
 
     public function update(Request $request, Product $product): RedirectResponse
     {
-        $this->cart->update($product, (int) $request->input('quantity', 0));
+        $validated = $request->validate([
+            'quantity' => ['required', 'integer', 'min:0'],
+            'variation_id' => ['nullable', 'integer'],
+        ]);
+
+        $this->cart->update(
+            $product,
+            (int) $validated['quantity'],
+            filled($validated['variation_id'] ?? null) ? (int) $validated['variation_id'] : null,
+        );
 
         return redirect()->route('cart.index')->with('success', 'Cart updated.');
     }
 
-    public function remove(Product $product): RedirectResponse
+    public function remove(Request $request, Product $product): RedirectResponse
     {
-        $this->cart->remove($product);
+        $validated = $request->validate([
+            'variation_id' => ['nullable', 'integer'],
+        ]);
+
+        $this->cart->remove(
+            $product,
+            filled($validated['variation_id'] ?? null) ? (int) $validated['variation_id'] : null,
+        );
 
         return redirect()->route('cart.index')->with('success', 'Item removed from cart.');
     }

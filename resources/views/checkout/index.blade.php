@@ -107,6 +107,8 @@
             <div class="checkout-totals">
                 <div class="line"><span>Subtotal</span><span>${{ number_format($subtotal, 2) }}</span></div>
                 <div class="line"><span>Discount</span><span>-${{ number_format($discount, 2) }}</span></div>
+                <div class="line"><span>Shipping</span><span>{{ $shipping > 0 ? '$'.number_format($shipping, 2) : 'Free' }}</span></div>
+                <div class="line"><span>Tax</span><span>${{ number_format($tax, 2) }}</span></div>
                 <div class="line total"><span>Total</span><span>${{ number_format($total, 2) }}</span></div>
             </div>
 

@@ -68,14 +68,19 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+    Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])
+        ->middleware('throttle:30,1')
+        ->name('orders.cancel');
 });
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('orders', [Admin\OrderController::class, 'index'])->name('orders.index');
+    Route::get('orders/export', [Admin\OrderController::class, 'export'])->name('orders.export');
     Route::get('orders/{order}', [Admin\OrderController::class, 'show'])->name('orders.show');
     Route::patch('orders/{order}', [Admin\OrderController::class, 'update'])->name('orders.update');
+    Route::post('orders/{order}/refund', [Admin\OrderController::class, 'refund'])->name('orders.refund');
 
     Route::get('reviews', [Admin\ProductReviewController::class, 'index'])->name('reviews.index');
     Route::patch('reviews/{review}', [Admin\ProductReviewController::class, 'update'])->name('reviews.update');

@@ -23,6 +23,7 @@ class SettingController extends Controller
             'settings' => Setting::query()->whereIn('key', [
                 'marquee_text', 'banner_title', 'banner_description', 'seo_home_title',
                 'seo_home_description', 'seo_share_image', 'seo_noindex',
+                'shipping_flat_rate', 'free_shipping_threshold', 'tax_rate',
                 MailSettings::CUSTOMER_ENABLED, MailSettings::ADMIN_ENABLED, MailSettings::STORE_EMAIL,
                 MailSettings::FROM_NAME, MailSettings::ADMIN_RECIPIENTS,
             ])->pluck('value', 'key'),
@@ -41,6 +42,9 @@ class SettingController extends Controller
             'seo_home_description' => ['nullable', 'string', 'max:170'],
             'seo_share_image' => ['nullable', 'url:http,https', 'max:2048'],
             'seo_noindex' => ['sometimes', 'boolean'],
+            'shipping_flat_rate' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'free_shipping_threshold' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
+            'tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             MailSettings::STORE_EMAIL => ['nullable', 'email', 'max:254'],
             MailSettings::FROM_NAME => ['nullable', 'string', 'max:100'],
             MailSettings::ADMIN_RECIPIENTS => ['nullable', 'string', 'max:500'],

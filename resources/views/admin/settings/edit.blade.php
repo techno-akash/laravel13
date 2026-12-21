@@ -66,6 +66,35 @@
         </fieldset>
 
         <fieldset>
+            <legend>Shipping &amp; Tax</legend>
+            <div class="form-stack">
+                <div class="field-row">
+                    <div class="field">
+                        <label for="shipping-flat-rate">Flat Shipping Rate</label>
+                        <input id="shipping-flat-rate" type="number" step="0.01" min="0" name="shipping_flat_rate"
+                            value="{{ old('shipping_flat_rate', $settings->get('shipping_flat_rate', '0')) }}">
+                        <small class="field-hint">Charged per order. Set to 0 for free shipping.</small>
+                        @error('shipping_flat_rate') <small>{{ $message }}</small> @enderror
+                    </div>
+                    <div class="field">
+                        <label for="free-shipping-threshold">Free Shipping Threshold</label>
+                        <input id="free-shipping-threshold" type="number" step="0.01" min="0" name="free_shipping_threshold"
+                            value="{{ old('free_shipping_threshold', $settings->get('free_shipping_threshold', '0')) }}">
+                        <small class="field-hint">Order subtotal after discount needed for free shipping. 0 disables it.</small>
+                        @error('free_shipping_threshold') <small>{{ $message }}</small> @enderror
+                    </div>
+                    <div class="field">
+                        <label for="tax-rate">Tax Rate (%)</label>
+                        <input id="tax-rate" type="number" step="0.01" min="0" max="100" name="tax_rate"
+                            value="{{ old('tax_rate', $settings->get('tax_rate', '0')) }}">
+                        <small class="field-hint">Applied to the discounted subtotal.</small>
+                        @error('tax_rate') <small>{{ $message }}</small> @enderror
+                    </div>
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset>
             <legend>Email Notifications</legend>
             <div class="form-stack">
                 <div class="field-row">

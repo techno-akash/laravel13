@@ -55,6 +55,39 @@
             @endif
         </div>
 
+        <form method="GET" action="{{ route('home') }}" class="catalog-filters" aria-label="Filter and sort products">
+            @if ($search !== '')
+                <input type="hidden" name="q" value="{{ $search }}">
+            @endif
+            @if ($category)
+                <input type="hidden" name="category" value="{{ $category->slug }}">
+            @endif
+            <label>
+                <span>Sort</span>
+                <select name="sort">
+                    <option value="">Newest</option>
+                    <option value="price-asc" @selected($sort === 'price-asc')>Price: Low to High</option>
+                    <option value="price-desc" @selected($sort === 'price-desc')>Price: High to Low</option>
+                    <option value="name" @selected($sort === 'name')>Name A–Z</option>
+                </select>
+            </label>
+            <label>
+                <span>Min price</span>
+                <input type="number" name="min_price" min="0" step="0.01"
+                    value="{{ $minPrice !== null ? number_format($minPrice, 2, '.', '') : '' }}" placeholder="0">
+            </label>
+            <label>
+                <span>Max price</span>
+                <input type="number" name="max_price" min="0" step="0.01"
+                    value="{{ $maxPrice !== null ? number_format($maxPrice, 2, '.', '') : '' }}" placeholder="Any">
+            </label>
+            <button type="submit" class="btn small">Apply</button>
+            @if ($sort || $minPrice !== null || $maxPrice !== null)
+                <a href="{{ route('home', array_filter(['q' => $search !== '' ? $search : null, 'category' => $category?->slug])) }}"
+                    class="btn small ghost">Clear filters</a>
+            @endif
+        </form>
+
         @if ($products->isEmpty())
             <p class="muted">No products found.</p>
         @else

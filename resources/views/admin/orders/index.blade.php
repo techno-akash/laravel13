@@ -5,6 +5,7 @@
 @section('content')
     <div class="page-head">
         <h1>Orders</h1>
+        <a href="{{ route('admin.orders.export', request()->query()) }}" class="btn"><x-icon name="receipt" /> Export CSV</a>
     </div>
 
     <x-admin-results :paginator="$orders" label="Orders" noun="order" empty="No orders found.">
@@ -23,6 +24,7 @@
                     <option value="pending" @selected(($filters['payment'] ?? '') === 'pending')>Pending Payment</option>
                     <option value="paid" @selected(($filters['payment'] ?? '') === 'paid')>Paid</option>
                     <option value="failed" @selected(($filters['payment'] ?? '') === 'failed')>Failed Payment</option>
+                    <option value="refunded" @selected(($filters['payment'] ?? '') === 'refunded')>Refunded</option>
                 </select>
             </x-admin-table-filters>
         </x-slot:controls>

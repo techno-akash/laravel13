@@ -17,6 +17,9 @@ class Coupon extends Model
         'type',
         'value',
         'min_total',
+        'usage_limit',
+        'per_user_limit',
+        'used_count',
         'expires_at',
         'is_active',
     ];
@@ -29,6 +32,9 @@ class Coupon extends Model
         return [
             'value' => 'decimal:2',
             'min_total' => 'decimal:2',
+            'usage_limit' => 'integer',
+            'per_user_limit' => 'integer',
+            'used_count' => 'integer',
             'expires_at' => 'datetime',
             'is_active' => 'boolean',
         ];
@@ -45,7 +51,7 @@ class Coupon extends Model
             });
     }
 
-    public function isValidFor(float $subtotal): bool
+    public function isValidFor(float $subtotal, ?User $user = null): bool
     {
         if (! $this->is_active) {
             return false;
@@ -55,7 +61,29 @@ class Coupon extends Model
             return false;
         }
 
+        if ($this->usage_limit !== null && $this->used_count >= $this->usage_limit) {
+            return false;
+        }
+
+        if ($user !== null && $this->per_user_limit !== null && $this->usedByUser($user) >= $this->per_user_limit) {
+            return false;
+        }
+
         return $subtotal >= (float) $this->min_total;
+    }
+
+    public function usedByUser(User $user): int
+    {
+        return Order::query()
+            ->where('user_id', $user->id)
+            ->where('coupon_code', $this->code)
+            ->where('status', '!=', 'cancelled')
+            ->count();
+    }
+
+    public function isExhausted(): bool
+    {
+        return $this->usage_limit !== null && $this->used_count >= $this->usage_limit;
     }
 
     public function discountFor(float $subtotal): float

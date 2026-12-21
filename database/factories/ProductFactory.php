@@ -23,6 +23,7 @@ class ProductFactory extends Factory
         return [
             'name' => Str::title($name),
             'slug' => Str::slug($name).'-'.fake()->unique()->numberBetween(1, 999999),
+            'sku' => strtoupper(fake()->unique()->bothify('SKU-####-??')),
             'description' => fake()->paragraph(),
             'price' => fake()->randomFloat(2, 5, 500),
             'stock' => fake()->numberBetween(0, 50),

@@ -25,12 +25,15 @@ class ProductController extends Controller
         $canReview = $user && $reviewService->canReview($user, $product);
         $ownReview = $canReview ? $product->reviews()->where('user_id', $user->id)->first() : null;
 
-        $related = Product::query()
+        $relatedQuery = Product::query()
             ->with('images')
-            ->whereKeyNot($product->id)
-            ->latest()
-            ->take(4)
-            ->get();
+            ->whereKeyNot($product->id);
+
+        if ($product->category_id !== null) {
+            $relatedQuery->orderByRaw('CASE WHEN category_id = ? THEN 0 ELSE 1 END', [$product->category_id]);
+        }
+
+        $related = $relatedQuery->latest()->orderByDesc('id')->take(4)->get();
 
         return view('products.show', compact(
             'product', 'related', 'reviews', 'averageRating', 'canReview', 'ownReview', 'variations', 'initialVariation', 'seo', 'marketingEvent',

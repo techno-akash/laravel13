@@ -14,7 +14,7 @@ use RuntimeException;
 class ProductService
 {
     /**
-     * @param  array{name: string, description?: string|null, seo_title?: string|null, seo_description?: string|null, category_id?: int|string|null, compare_at_price?: float|string|null, price: float|string, stock: int|string, type?: string, is_featured?: bool, attribute_values?: array<int, int|string>, variations?: array<int, array<string, mixed>>}  $data
+     * @param  array{name: string, sku?: string|null, description?: string|null, seo_title?: string|null, seo_description?: string|null, category_id?: int|string|null, compare_at_price?: float|string|null, price: float|string, stock: int|string, type?: string, is_featured?: bool, attribute_values?: array<int, int|string>, variations?: array<int, array<string, mixed>>}  $data
      * @param  array<int, UploadedFile>  $images
      */
     public function create(array $data, array $images = []): Product
@@ -25,6 +25,7 @@ class ProductService
             $product = Product::create([
                 'name' => $data['name'],
                 'slug' => $this->uniqueSlug($data['name']),
+                'sku' => filled($data['sku'] ?? null) ? trim((string) $data['sku']) : null,
                 'description' => $data['description'] ?? null,
                 'seo_title' => $data['seo_title'] ?? null,
                 'seo_description' => $data['seo_description'] ?? null,
@@ -47,7 +48,7 @@ class ProductService
     }
 
     /**
-     * @param  array{name: string, description?: string|null, seo_title?: string|null, seo_description?: string|null, category_id?: int|string|null, compare_at_price?: float|string|null, price: float|string, stock: int|string, type?: string, is_featured?: bool, attribute_values?: array<int, int|string>, variations?: array<int, array<string, mixed>>}  $data
+     * @param  array{name: string, sku?: string|null, description?: string|null, seo_title?: string|null, seo_description?: string|null, category_id?: int|string|null, compare_at_price?: float|string|null, price: float|string, stock: int|string, type?: string, is_featured?: bool, attribute_values?: array<int, int|string>, variations?: array<int, array<string, mixed>>}  $data
      * @param  array<int, UploadedFile>  $images
      */
     public function update(Product $product, array $data, array $images = []): Product
@@ -64,6 +65,9 @@ class ProductService
                 'slug' => $product->slug === Str::slug($data['name'])
                     ? $product->slug
                     : $this->uniqueSlug($data['name'], $product->id),
+                'sku' => array_key_exists('sku', $data)
+                    ? (filled($data['sku']) ? trim((string) $data['sku']) : null)
+                    : $product->sku,
                 'description' => $data['description'] ?? null,
                 'seo_title' => array_key_exists('seo_title', $data) ? $data['seo_title'] : $product->seo_title,
                 'seo_description' => array_key_exists('seo_description', $data) ? $data['seo_description'] : $product->seo_description,

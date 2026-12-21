@@ -22,6 +22,7 @@ class PayPalService
     private function accessToken(): string
     {
         $response = Http::asForm()
+            ->timeout(15)
             ->withBasicAuth(config('services.paypal.client_id'), config('services.paypal.secret'))
             ->post($this->baseUrl().'/v1/oauth2/token', ['grant_type' => 'client_credentials'])
             ->throw();
@@ -35,6 +36,7 @@ class PayPalService
     public function createOrder(Order $order): array
     {
         $response = Http::withToken($this->accessToken())
+            ->timeout(15)
             ->post($this->baseUrl().'/v2/checkout/orders', [
                 'intent' => 'CAPTURE',
                 'purchase_units' => [[
@@ -62,6 +64,7 @@ class PayPalService
     public function captureOrder(string $paypalOrderId): bool
     {
         $response = Http::withToken($this->accessToken())
+            ->timeout(15)
             ->post($this->baseUrl().'/v2/checkout/orders/'.$paypalOrderId.'/capture')
             ->throw();
 

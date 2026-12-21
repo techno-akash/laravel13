@@ -53,6 +53,22 @@
                     </div>
                 </div>
 
+                <div class="field-row">
+                    <div class="field">
+                        <label>Usage Limit</label>
+                        <input type="number" min="1" name="usage_limit" value="{{ old('usage_limit', $coupon->usage_limit) }}">
+                        <small class="muted">Leave blank for unlimited uses.</small>
+                        @error('usage_limit') <small>{{ $message }}</small> @enderror
+                    </div>
+
+                    <div class="field">
+                        <label>Per-User Limit</label>
+                        <input type="number" min="1" name="per_user_limit" value="{{ old('per_user_limit', $coupon->per_user_limit) }}">
+                        <small class="muted">Leave blank for unlimited uses per customer.</small>
+                        @error('per_user_limit') <small>{{ $message }}</small> @enderror
+                    </div>
+                </div>
+
                 <label class="check-row">
                     <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $coupon->is_active ?? true))>
                     Active

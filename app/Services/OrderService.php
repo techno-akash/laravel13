@@ -80,9 +80,12 @@ class OrderService
             }
 
             $subtotal = round($subtotal, 2);
-            $coupon = $this->resolveCoupon($subtotal);
+            $coupon = $this->resolveCoupon($subtotal, $user);
             $discount = $coupon?->discountFor($subtotal) ?? 0.0;
-            $total = round(max(0, $subtotal - $discount), 2);
+            $merchandiseTotal = max(0, $subtotal - $discount);
+            $shipping = $this->cart->shippingFor($merchandiseTotal);
+            $tax = $this->cart->taxFor($merchandiseTotal);
+            $total = round($merchandiseTotal + $shipping + $tax, 2);
 
             if ($user?->is_admin && isset($data['custom_total']) && $data['custom_total'] !== '') {
                 $total = round(max(0, (float) $data['custom_total']), 2);
@@ -99,6 +102,8 @@ class OrderService
                 'status' => 'placed',
                 'subtotal' => $subtotal,
                 'discount' => $discount,
+                'shipping' => $shipping,
+                'tax' => $tax,
                 'total' => $total,
                 'coupon_code' => $coupon?->code,
             ]);
@@ -120,6 +125,8 @@ class OrderService
 
                 $line['product']->decrement('stock', $line['quantity']);
             }
+
+            $coupon?->increment('used_count');
 
             return $order;
         });
@@ -149,9 +156,64 @@ class OrderService
             return;
         }
 
-        $order->update(['payment_status' => 'failed']);
+        DB::transaction(function () use ($order): void {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $order->update([
+                'payment_status' => 'failed',
+                'status' => 'cancelled',
+            ]);
+
+            $this->restoreStock($order);
+        });
 
         $this->mailer->paymentFailed($order->refresh());
+    }
+
+    public function cancel(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            if (! $order->canBeCancelled()) {
+                throw ValidationException::withMessages([
+                    'order' => 'This order can no longer be cancelled.',
+                ]);
+            }
+
+            $order->update(['status' => 'cancelled']);
+            $this->restoreStock($order);
+        });
+
+        $this->mailer->cancelled($order->refresh());
+    }
+
+    public function refund(Order $order): void
+    {
+        if (! $order->canBeRefunded()) {
+            throw ValidationException::withMessages([
+                'order' => 'This order is not eligible for a refund.',
+            ]);
+        }
+
+        DB::transaction(function () use ($order): void {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            if (! $order->canBeRefunded()) {
+                throw ValidationException::withMessages([
+                    'order' => 'This order is not eligible for a refund.',
+                ]);
+            }
+
+            $order->update([
+                'payment_status' => 'refunded',
+                'status' => 'cancelled',
+                'refunded_at' => now(),
+            ]);
+
+            $this->restoreStock($order);
+        });
+
+        $this->mailer->cancelled($order->refresh());
     }
 
     /**
@@ -164,13 +226,22 @@ class OrderService
         $previousTracking = $order->tracking_number;
         $status = $data['status'];
 
-        $order->update([
-            'status' => $status,
-            'carrier' => $data['carrier'] ?? null,
-            'tracking_number' => $data['tracking_number'] ?? null,
-            'shipped_at' => $status === 'shipped' && $order->shipped_at === null ? now() : $order->shipped_at,
-            'delivered_at' => $status === 'delivered' && $order->delivered_at === null ? now() : $order->delivered_at,
-        ]);
+        DB::transaction(function () use ($order, $data, $status): void {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $wasCancelled = $order->status === 'cancelled';
+
+            $order->update([
+                'status' => $status,
+                'carrier' => $data['carrier'] ?? null,
+                'tracking_number' => $data['tracking_number'] ?? null,
+                'shipped_at' => $status === 'shipped' && $order->shipped_at === null ? now() : $order->shipped_at,
+                'delivered_at' => $status === 'delivered' && $order->delivered_at === null ? now() : $order->delivered_at,
+            ]);
+
+            if ($status === 'cancelled' && ! $wasCancelled) {
+                $this->restoreStock($order);
+            }
+        });
 
         $order->refresh();
 
@@ -187,7 +258,39 @@ class OrderService
         }
     }
 
-    private function resolveCoupon(float $subtotal): ?Coupon
+    private function restoreStock(Order $order): void
+    {
+        if ($order->stock_restored_at !== null) {
+            return;
+        }
+
+        $order->loadMissing('items');
+
+        foreach ($order->items as $item) {
+            if ($item->product_variation_id) {
+                ProductVariation::query()
+                    ->whereKey($item->product_variation_id)
+                    ->increment('stock', (int) $item->quantity);
+            }
+
+            if ($item->product_id) {
+                Product::query()
+                    ->whereKey($item->product_id)
+                    ->increment('stock', (int) $item->quantity);
+            }
+        }
+
+        if (filled($order->coupon_code)) {
+            Coupon::query()
+                ->where('code', $order->coupon_code)
+                ->where('used_count', '>', 0)
+                ->decrement('used_count');
+        }
+
+        $order->forceFill(['stock_restored_at' => now()])->save();
+    }
+
+    private function resolveCoupon(float $subtotal, ?User $user): ?Coupon
     {
         $code = session('coupon');
 
@@ -195,8 +298,8 @@ class OrderService
             return null;
         }
 
-        $coupon = Coupon::query()->where('code', $code)->first();
+        $coupon = Coupon::query()->where('code', $code)->lockForUpdate()->first();
 
-        return $coupon?->isValidFor($subtotal) ? $coupon : null;
+        return $coupon?->isValidFor($subtotal, $user) ? $coupon : null;
     }
 }

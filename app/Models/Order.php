@@ -25,9 +25,13 @@ class Order extends Model
         'delivered_at',
         'subtotal',
         'discount',
+        'shipping',
+        'tax',
         'total',
         'coupon_code',
         'paypal_order_id',
+        'stock_restored_at',
+        'refunded_at',
     ];
 
     /**
@@ -38,9 +42,13 @@ class Order extends Model
         return [
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',
+            'shipping' => 'decimal:2',
+            'tax' => 'decimal:2',
             'total' => 'decimal:2',
             'shipped_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'stock_restored_at' => 'datetime',
+            'refunded_at' => 'datetime',
         ];
     }
 
@@ -85,5 +93,21 @@ class Order extends Model
     public function isCancelled(): bool
     {
         return $this->status === 'cancelled';
+    }
+
+    public function isRefunded(): bool
+    {
+        return $this->payment_status === 'refunded';
+    }
+
+    public function canBeCancelled(): bool
+    {
+        return in_array($this->status, ['placed', 'processing'], true)
+            && $this->payment_status !== 'paid';
+    }
+
+    public function canBeRefunded(): bool
+    {
+        return $this->payment_status === 'paid' && ! $this->isRefunded();
     }
 }

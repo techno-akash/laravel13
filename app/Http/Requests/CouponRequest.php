@@ -29,6 +29,8 @@ class CouponRequest extends FormRequest
             'type' => ['required', Rule::in(['fixed', 'percent'])],
             'value' => ['required', 'numeric', 'min:0'],
             'min_total' => ['nullable', 'numeric', 'min:0'],
+            'usage_limit' => ['nullable', 'integer', 'min:1'],
+            'per_user_limit' => ['nullable', 'integer', 'min:1'],
             'expires_at' => ['nullable', 'date'],
             'is_active' => ['nullable', 'boolean'],
         ];

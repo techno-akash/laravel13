@@ -29,6 +29,8 @@ class CheckoutController extends Controller
             'items' => $this->cart->itemsWithImages(),
             'subtotal' => $this->cart->subtotal(),
             'discount' => $this->cart->discount(),
+            'shipping' => $this->cart->shipping(),
+            'tax' => $this->cart->tax(),
             'total' => $this->cart->total(),
             'coupon' => $this->cart->coupon(),
             'paypalConfigured' => $this->paypal->configured(),

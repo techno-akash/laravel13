@@ -35,7 +35,7 @@ class ProductController extends Controller
         $query = Product::query()->with(['images', 'category'])
             ->when($search !== '', fn (Builder $query): Builder => $query
                 ->where(fn (Builder $matches): Builder => $matches
-                    ->whereLike('name', "%{$search}%")->orWhereLike('slug', "%{$search}%")))
+                    ->whereLike('name', "%{$search}%")->orWhereLike('slug', "%{$search}%")->orWhereLike('sku', "%{$search}%")))
             ->when($category !== null, fn (Builder $query): Builder => (int) $category === 0
                 ? $query->whereNull('category_id')
                 : $query->where('category_id', $category))

@@ -73,6 +73,8 @@
                 <div class="summary" style="margin-top:16px;">
                     <div class="line"><span>Subtotal</span><span>${{ number_format((float) $order->subtotal, 2) }}</span></div>
                     <div class="line"><span>Discount</span><span>-${{ number_format((float) $order->discount, 2) }}</span></div>
+                    <div class="line"><span>Shipping</span><span>{{ (float) $order->shipping > 0 ? '$'.number_format((float) $order->shipping, 2) : 'Free' }}</span></div>
+                    <div class="line"><span>Tax</span><span>${{ number_format((float) $order->tax, 2) }}</span></div>
                     <div class="line total"><span>Total</span><span>${{ number_format((float) $order->total, 2) }}</span></div>
                 </div>
             </fieldset>
@@ -96,6 +98,17 @@
                 <div class="kv"><span>Address</span><span>{{ $order->address }}</span></div>
                 <div class="kv"><span>Payment</span><span>{{ ucfirst($order->payment_method) }} / {{ $order->payment_status }}</span></div>
             </fieldset>
+
+            @if ($order->canBeCancelled())
+                <fieldset>
+                    <legend>Cancel order</legend>
+                    <p class="muted" style="margin-top:0;">You can cancel this order before it ships. Stock will be released immediately.</p>
+                    <form action="{{ route('orders.cancel', $order) }}" method="POST">
+                        @csrf
+                        <button type="submit" class="btn ghost"><x-icon name="trash" /> Cancel order</button>
+                    </form>
+                </fieldset>
+            @endif
         </aside>
     </div>
 @endsection
