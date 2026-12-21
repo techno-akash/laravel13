@@ -96,5 +96,15 @@
             <circle cx="8.5" cy="9" r="1.1" />
             <path d="m4 17 4.5-4 3 2.5 3.7-4.5 4.9 5" />
             @break
+        @case('user')
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+            @break
+        @case('heart')
+            <path d="M12 20s-7.5-4.4-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.6-7.5 10-7.5 10Z" />
+            @break
+        @case('printer')
+            <path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7v-6Z" />
+            @break
     @endswitch
 </svg>

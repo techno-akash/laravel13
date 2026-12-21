@@ -22,7 +22,7 @@ class CheckoutRequest extends FormRequest
             'email' => ['required', 'string', 'email', 'max:255'],
             'phone' => ['required', 'string', 'max:20'],
             'address' => ['required', 'string', 'max:500'],
-            'payment_method' => ['required', Rule::in(['cod', 'paypal'])],
+            'payment_method' => ['required', Rule::in(['cod', 'paypal', 'stripe'])],
             'custom_total' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
         ];
     }

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Order extends Model
 {
@@ -30,6 +31,7 @@ class Order extends Model
         'total',
         'coupon_code',
         'paypal_order_id',
+        'stripe_session_id',
         'stock_restored_at',
         'refunded_at',
     ];
@@ -66,6 +68,38 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return HasOne<OrderReturn, $this>
+     */
+    public function returnRequest(): HasOne
+    {
+        return $this->hasOne(OrderReturn::class);
+    }
+
+    /**
+     * @return HasMany<OrderStatusHistory, $this>
+     */
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class);
+    }
+
+    /**
+     * @param  array<int, int|string>  $guestOrderIds
+     */
+    public function isAccessibleBy(?User $user, array $guestOrderIds = []): bool
+    {
+        if (in_array($this->id, array_map('intval', $guestOrderIds), true)) {
+            return true;
+        }
+
+        if ($user === null) {
+            return false;
+        }
+
+        return $user->is_admin || $this->user_id === $user->id;
     }
 
     public function isPaid(): bool

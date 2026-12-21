@@ -96,6 +96,31 @@ class ProductController extends Controller
         return redirect()->route('admin.products.index')->with('success', 'Product updated.');
     }
 
+    public function bulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', Rule::in(['feature', 'unfeature', 'delete'])],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct', 'exists:products,id'],
+        ]);
+
+        $products = Product::query()->whereKey($validated['ids'])->get();
+
+        foreach ($products as $product) {
+            if ($validated['action'] === 'delete') {
+                $this->products->delete($product);
+            } else {
+                $product->update(['is_featured' => $validated['action'] === 'feature']);
+            }
+        }
+
+        $message = $validated['action'] === 'delete'
+            ? $products->count().' product(s) deleted.'
+            : $products->count().' product(s) updated.';
+
+        return back()->with('success', $message);
+    }
+
     public function destroy(Product $product): RedirectResponse
     {
         $this->products->delete($product);

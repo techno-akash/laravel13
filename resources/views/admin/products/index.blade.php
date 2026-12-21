@@ -8,6 +8,20 @@
         <a href="{{ route('admin.products.create') }}" class="btn primary"><x-icon name="plus" /> Add Product</a>
     </div>
 
+    <form id="products-bulk-form" action="{{ route('admin.products.bulk') }}" method="POST" class="admin-bulk-form" aria-label="Bulk product actions">
+        @csrf
+        <select name="action" aria-label="Bulk product action" required>
+            <option value="">Bulk action…</option>
+            <option value="feature">Mark featured</option>
+            <option value="unfeature">Remove featured</option>
+            <option value="delete">Delete products</option>
+        </select>
+        <button type="submit" class="btn small primary"><x-icon name="check" /> Apply to selected</button>
+        @if ($errors->any())
+            <p class="field-error" role="alert">{{ $errors->first() }}</p>
+        @endif
+    </form>
+
     <x-admin-results :paginator="$products" label="Products" noun="product" empty="No matching products.">
         <x-slot:controls>
             <x-admin-table-filters :action="route('admin.products.index')" :filters="$filters"
@@ -31,6 +45,9 @@
         <table>
             <thead>
                 <tr>
+                    <th>
+                        <input type="checkbox" form="products-bulk-form" data-bulk-select-all="products" aria-label="Select all products on this page">
+                    </th>
                     <th>Image</th>
                     <th>Name</th>
                     <th>SKU</th>
@@ -45,9 +62,13 @@
                 @foreach ($products as $product)
                     <tr>
                         <td>
+                            <input type="checkbox" form="products-bulk-form" name="ids[]" value="{{ $product->id }}"
+                                data-bulk-item="products" aria-label="Select {{ $product->name }}">
+                        </td>
+                        <td>
                             @php($img = $product->primaryImage())
                             @if ($img)
-                                <img src="{{ $img->url() }}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:4px;">
+                                <img src="{{ $img->url() }}" alt="" class="admin-thumb">
                             @else
                                 <span class="muted">—</span>
                             @endif
@@ -74,3 +95,33 @@
         </table>
     </x-admin-results>
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const master = document.querySelector('[data-bulk-select-all="products"]');
+            const items = () => Array.from(document.querySelectorAll('[data-bulk-item="products"]'));
+
+            if (!master) {
+                return;
+            }
+
+            const sync = () => {
+                const all = items();
+                master.checked = all.length > 0 && all.every(item => item.checked);
+                master.indeterminate = all.some(item => item.checked) && !master.checked;
+            };
+
+            master.addEventListener('change', () => {
+                items().forEach(item => { item.checked = master.checked; });
+                sync();
+            });
+
+            document.addEventListener('change', event => {
+                if (event.target.matches('[data-bulk-item="products"]')) {
+                    sync();
+                }
+            });
+        })();
+    </script>
+@endpush

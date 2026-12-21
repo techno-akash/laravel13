@@ -17,6 +17,9 @@ class Coupon extends Model
         'type',
         'value',
         'min_total',
+        'product_id',
+        'category_id',
+        'first_order_only',
         'usage_limit',
         'per_user_limit',
         'used_count',
@@ -37,6 +40,9 @@ class Coupon extends Model
             'used_count' => 'integer',
             'expires_at' => 'datetime',
             'is_active' => 'boolean',
+            'product_id' => 'integer',
+            'category_id' => 'integer',
+            'first_order_only' => 'boolean',
         ];
     }
 
@@ -51,7 +57,7 @@ class Coupon extends Model
             });
     }
 
-    public function isValidFor(float $subtotal, ?User $user = null): bool
+    public function isValidFor(float $subtotal, ?User $user = null, ?float $eligibleSubtotal = null): bool
     {
         if (! $this->is_active) {
             return false;
@@ -69,7 +75,48 @@ class Coupon extends Model
             return false;
         }
 
+        if ($this->first_order_only) {
+            if ($user === null || $user->orders()->where('status', '!=', 'cancelled')->exists()) {
+                return false;
+            }
+        }
+
+        if ($eligibleSubtotal !== null && $eligibleSubtotal <= 0.0) {
+            return false;
+        }
+
         return $subtotal >= (float) $this->min_total;
+    }
+
+    public function isScoped(): bool
+    {
+        return $this->product_id !== null || $this->category_id !== null;
+    }
+
+    public function appliesToProduct(Product $product): bool
+    {
+        if ($this->product_id !== null && $product->id !== $this->product_id) {
+            return false;
+        }
+
+        if ($this->category_id !== null && $product->category_id !== $this->category_id) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function scopeLabel(): string
+    {
+        if ($this->product_id !== null) {
+            return 'Product #'.$this->product_id;
+        }
+
+        if ($this->category_id !== null) {
+            return 'Category #'.$this->category_id;
+        }
+
+        return 'All products';
     }
 
     public function usedByUser(User $user): int
@@ -86,12 +133,13 @@ class Coupon extends Model
         return $this->usage_limit !== null && $this->used_count >= $this->usage_limit;
     }
 
-    public function discountFor(float $subtotal): float
+    public function discountFor(float $subtotal, ?float $eligibleSubtotal = null): float
     {
+        $base = max(0.0, $eligibleSubtotal ?? $subtotal);
         $discount = $this->type === 'percent'
-            ? $subtotal * ((float) $this->value / 100)
+            ? $base * ((float) $this->value / 100)
             : (float) $this->value;
 
-        return round(min($discount, $subtotal), 2);
+        return round(min($discount, $base), 2);
     }
 }

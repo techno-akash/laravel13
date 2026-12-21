@@ -22,6 +22,7 @@ class CartController extends Controller
             'tax' => $this->cart->tax(),
             'total' => $this->cart->total(),
             'coupon' => $this->cart->coupon(),
+            'bestCoupon' => $this->cart->bestCoupon(),
         ]);
     }
 
@@ -44,7 +45,21 @@ class CartController extends Controller
             return back()->with('error', 'Please choose the product options first.');
         }
 
-        $this->cart->add($product, (int) ($validated['quantity'] ?? 1), $variation);
+        $stock = (int) ($variation?->stock ?? $product->stock);
+
+        if ($stock <= 0) {
+            return back()->with('error', $product->name.' is currently out of stock.');
+        }
+
+        $quantity = (int) ($validated['quantity'] ?? 1);
+
+        if ($quantity > $stock) {
+            return back()->with('error', 'Only '.$stock.' unit(s) of '.$product->name.' are available.');
+        }
+
+        if (! $this->cart->add($product, $quantity, $variation)) {
+            return back()->with('error', $product->name.' is currently out of stock.');
+        }
 
         return back()->with('success', $product->name.' added to cart.');
     }
@@ -90,6 +105,17 @@ class CartController extends Controller
         return $error
             ? back()->with('error', $error)
             : back()->with('success', 'Coupon applied.');
+    }
+
+    public function applyBestCoupon(): RedirectResponse
+    {
+        $error = $this->cart->applyBestCoupon();
+
+        if ($error) {
+            return back()->with('error', $error);
+        }
+
+        return back()->with('success', 'Best coupon '.session('coupon').' applied.');
     }
 
     public function removeCoupon(): RedirectResponse

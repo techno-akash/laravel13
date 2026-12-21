@@ -3,9 +3,24 @@
 @section('title', 'Order #'.$order->id)
 
 @section('content')
+    <x-breadcrumbs :items="array_values(array_filter([
+        ['label' => 'Home', 'url' => route('home')],
+        auth()->check() ? ['label' => 'My orders', 'url' => route('orders.index')] : null,
+        ['label' => 'Order #'.$order->id],
+    ]))" />
+
     <div class="page-head">
         <h1>Order #{{ $order->id }}</h1>
-        <a href="{{ route('orders.index') }}" class="btn ghost"><x-icon name="back" /> Back to orders</a>
+        <div class="actions">
+            @auth
+                <a href="{{ route('orders.index') }}" class="btn ghost"><x-icon name="back" /> Back to orders</a>
+            @else
+                <a href="{{ route('home') }}" class="btn ghost"><x-icon name="back" /> Back to shop</a>
+            @endauth
+            <a href="{{ route('orders.invoice', $order) }}" class="btn ghost" target="_blank" rel="noopener">
+                <x-icon name="printer" /> Invoice
+            </a>
+        </div>
     </div>
 
     @php
@@ -37,6 +52,26 @@
             </ol>
         @endif
     </div>
+
+    @if ($order->statusHistories->isNotEmpty())
+        <div class="panel" style="margin-top:16px;">
+            <h3 style="margin-top:0;">Order timeline</h3>
+            <ul class="status-history">
+                @foreach ($order->statusHistories->sortBy('id') as $history)
+                    <li>
+                        <strong>{{ ucfirst($history->status) }}</strong>
+                        <span class="muted">{{ $history->created_at->format('M d, Y H:i') }}</span>
+                        @if ($history->note)
+                            <br><small>{{ $history->note }}</small>
+                        @endif
+                        @if ($history->changedBy && auth()->user()?->is_admin)
+                            <br><small class="muted">By {{ $history->changedBy->name }}</small>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <div class="order-grid" style="margin-top:18px;">
         <div>
@@ -109,6 +144,30 @@
                     </form>
                 </fieldset>
             @endif
+
+            <fieldset>
+                <legend>Returns &amp; exchanges</legend>
+                @if ($order->returnRequest)
+                    <div class="kv"><span>Status</span><span class="badge">{{ $order->returnRequest->statusLabel() }}</span></div>
+                    <div class="kv"><span>Requested</span><span>{{ $order->returnRequest->created_at->format('M d, Y') }}</span></div>
+                    <p class="muted" style="margin:8px 0 0;"><strong>Reason:</strong> {{ $order->returnRequest->reason }}</p>
+                    @if ($order->returnRequest->admin_note)
+                        <p class="muted" style="margin:6px 0 0;"><strong>Store note:</strong> {{ $order->returnRequest->admin_note }}</p>
+                    @endif
+                @elseif ($order->status === 'delivered')
+                    <p class="muted" style="margin-top:0;">Need to return or exchange something? Submit a request and our team will get back to you.</p>
+                    <form action="{{ route('orders.returns.store', $order) }}" method="POST">
+                        @csrf
+                        <div class="field">
+                            <label>Reason</label>
+                            <textarea name="reason" rows="3" required maxlength="1000">{{ old('reason') }}</textarea>
+                        </div>
+                        <button type="submit" class="btn ghost"><x-icon name="refresh" /> Request return / exchange</button>
+                    </form>
+                @else
+                    <p class="muted" style="margin:0;">Returns and exchanges can be requested once your order is delivered.</p>
+                @endif
+            </fieldset>
         </aside>
     </div>
 @endsection

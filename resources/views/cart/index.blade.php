@@ -3,6 +3,11 @@
 @section('title', 'Cart')
 
 @section('content')
+    <x-breadcrumbs :items="[
+        ['label' => 'Home', 'url' => route('home')],
+        ['label' => 'Cart'],
+    ]" />
+
     <div class="page-head">
         <h1>Your cart</h1>
         <a href="{{ route('home') }}" class="btn ghost"><x-icon name="back" /> Continue shopping</a>
@@ -88,6 +93,12 @@
                             style="padding:9px 12px;border:1px solid var(--border);border-radius:6px;flex:1;">
                         <button type="submit" class="btn"><x-icon name="tag" /> Apply</button>
                     </form>
+                    @if ($bestCoupon)
+                        <form action="{{ route('cart.coupon.best') }}" method="POST" style="margin-top:10px;">
+                            @csrf
+                            <button type="submit" class="btn ghost small"><x-icon name="tag" /> Apply best coupon ({{ $bestCoupon->code }})</button>
+                        </form>
+                    @endif
                 @endif
             </div>
 
@@ -103,7 +114,7 @@
 
                 @guest
                     <p class="muted" style="margin:12px 0 0;font-size:13px;">
-                        You'll be asked to login or create an account at checkout.
+                        Checking out as a guest? You can place your order without an account.
                     </p>
                 @endguest
             </aside>

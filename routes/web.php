@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CartController;
@@ -7,11 +8,15 @@ use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\ContentPageController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\NewPasswordController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OrderReturnController;
+use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductReviewController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -32,6 +37,15 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:login')
         ->name('login.store');
 
+    Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
+    Route::post('/reset-password', [NewPasswordController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.store');
+
     Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])
         ->middleware('throttle:30,1')
         ->name('auth.google.redirect');
@@ -49,28 +63,47 @@ Route::delete('/cart/remove/{product}', [CartController::class, 'remove'])->name
 Route::post('/cart/coupon', [CartController::class, 'applyCoupon'])
     ->middleware('throttle:coupons')
     ->name('cart.coupon');
+Route::post('/cart/coupon/best', [CartController::class, 'applyBestCoupon'])
+    ->middleware('throttle:coupons')
+    ->name('cart.coupon.best');
 Route::delete('/cart/coupon', [CartController::class, 'removeCoupon'])->name('cart.coupon.remove');
 
+Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+Route::post('/checkout', [CheckoutController::class, 'store'])
+    ->middleware('throttle:checkout')
+    ->name('checkout.store');
+Route::get('/checkout/success/{order}', [CheckoutController::class, 'success'])->name('checkout.success');
+
+Route::get('/payment/paypal/return', [PaymentController::class, 'paypalReturn'])->name('payment.paypal.return');
+Route::get('/payment/paypal/cancel/{order}', [PaymentController::class, 'paypalCancel'])->name('payment.paypal.cancel');
+Route::get('/payment/stripe/return', [PaymentController::class, 'stripeReturn'])->name('payment.stripe.return');
+Route::get('/payment/stripe/cancel/{order}', [PaymentController::class, 'stripeCancel'])->name('payment.stripe.cancel');
+Route::post('/payment/stripe/webhook', [PaymentController::class, 'stripeWebhook'])->name('payment.stripe.webhook');
+
+Route::get('/orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
+Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])
+    ->middleware('throttle:30,1')
+    ->name('orders.cancel');
+Route::post('/orders/{order}/return', [OrderReturnController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('orders.returns.store');
+
 Route::middleware('auth')->group(function () {
+    Route::get('/account', [AccountController::class, 'index'])->name('account.index');
+    Route::put('/account', [AccountController::class, 'update'])->name('account.update');
+    Route::put('/account/password', [AccountController::class, 'password'])->name('account.password');
+
+    Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist.index');
+    Route::post('/wishlist/{product}', [WishlistController::class, 'store'])->name('wishlist.store');
+    Route::delete('/wishlist/{product}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
+
     Route::post('/products/{product}/reviews', [ProductReviewController::class, 'store'])
         ->middleware('throttle:reviews')
         ->name('products.reviews.store');
     Route::delete('/products/{product}/reviews/{review}', [ProductReviewController::class, 'destroy'])->name('products.reviews.destroy');
 
-    Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
-    Route::post('/checkout', [CheckoutController::class, 'store'])
-        ->middleware('throttle:checkout')
-        ->name('checkout.store');
-    Route::get('/checkout/success/{order}', [CheckoutController::class, 'success'])->name('checkout.success');
-
-    Route::get('/payment/paypal/return', [PaymentController::class, 'paypalReturn'])->name('payment.paypal.return');
-    Route::get('/payment/paypal/cancel/{order}', [PaymentController::class, 'paypalCancel'])->name('payment.paypal.cancel');
-
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
-    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
-    Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])
-        ->middleware('throttle:30,1')
-        ->name('orders.cancel');
 });
 
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -78,13 +111,25 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('orders', [Admin\OrderController::class, 'index'])->name('orders.index');
     Route::get('orders/export', [Admin\OrderController::class, 'export'])->name('orders.export');
+    Route::post('orders/bulk', [Admin\OrderController::class, 'bulk'])->name('orders.bulk');
     Route::get('orders/{order}', [Admin\OrderController::class, 'show'])->name('orders.show');
     Route::patch('orders/{order}', [Admin\OrderController::class, 'update'])->name('orders.update');
     Route::post('orders/{order}/refund', [Admin\OrderController::class, 'refund'])->name('orders.refund');
 
+    Route::get('returns', [Admin\OrderReturnController::class, 'index'])->name('returns.index');
+    Route::patch('returns/{orderReturn}', [Admin\OrderReturnController::class, 'update'])->name('returns.update');
+
+    Route::get('customers', [Admin\CustomerController::class, 'index'])->name('customers.index');
+    Route::get('customers/{customer}', [Admin\CustomerController::class, 'show'])->name('customers.show');
+
+    Route::get('reports/sales', [Admin\ReportController::class, 'sales'])->name('reports.sales');
+    Route::get('reports/sales/print', [Admin\ReportController::class, 'printSales'])->name('reports.sales.print');
+    Route::get('reports/sales/export', [Admin\ReportController::class, 'exportSales'])->name('reports.sales.export');
+
     Route::get('reviews', [Admin\ProductReviewController::class, 'index'])->name('reviews.index');
     Route::patch('reviews/{review}', [Admin\ProductReviewController::class, 'update'])->name('reviews.update');
 
+    Route::post('products/bulk', [Admin\ProductController::class, 'bulk'])->name('products.bulk');
     Route::resource('products', Admin\ProductController::class)->except('show');
     Route::delete('products/{product}/images/{image}', [Admin\ProductController::class, 'destroyImage'])
         ->name('products.images.destroy');

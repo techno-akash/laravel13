@@ -3,6 +3,11 @@
 @section('title', 'My orders')
 
 @section('content')
+    <x-breadcrumbs :items="[
+        ['label' => 'Home', 'url' => route('home')],
+        ['label' => 'My orders'],
+    ]" />
+
     <div class="page-head">
         <h1>My orders</h1>
         <a href="{{ route('home') }}" class="btn ghost"><x-icon name="back" /> Continue shopping</a>

@@ -65,6 +65,8 @@
             <nav class="store-nav" aria-label="Store navigation">
                 @auth
                     <a href="{{ route('orders.index') }}"><x-icon name="receipt" /> My orders</a>
+                    <a href="{{ route('wishlist.index') }}"><x-icon name="heart" /> Wishlist</a>
+                    <a href="{{ route('account.index') }}"><x-icon name="user" /> Account</a>
                     @if (auth()->user()->is_admin)
                         <a href="{{ route('admin.dashboard') }}"><x-icon name="grid" /> Admin</a>
                     @endif
@@ -105,6 +107,8 @@
                     <a href="{{ route('cart.index') }}"><x-icon name="cart" /> Cart</a>
                     @auth
                         <a href="{{ route('orders.index') }}"><x-icon name="receipt" /> My orders</a>
+                        <a href="{{ route('wishlist.index') }}"><x-icon name="heart" /> Wishlist</a>
+                        <a href="{{ route('account.index') }}"><x-icon name="user" /> Account</a>
                     @else
                         <a href="{{ route('login') }}"><x-icon name="login" /> Login</a>
                     @endauth

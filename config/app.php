@@ -18,6 +18,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Admin Test Pricing
+    |--------------------------------------------------------------------------
+    |
+    | Allows administrators to override an order total during checkout for
+    | testing. Disabled automatically in production unless explicitly enabled.
+    |
+    */
+
+    'admin_test_pricing' => (bool) env('ADMIN_TEST_PRICING', env('APP_ENV', 'production') !== 'production'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |

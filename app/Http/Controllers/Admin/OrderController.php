@@ -88,6 +88,33 @@ class OrderController extends Controller
         return back()->with('success', 'Order updated.');
     }
 
+    public function bulk(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'action' => ['required', Rule::in(['processing', 'shipped', 'delivered', 'cancelled'])],
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct', 'exists:orders,id'],
+        ]);
+
+        $updated = 0;
+
+        foreach (Order::query()->whereKey($validated['ids'])->get() as $order) {
+            if ($order->status === $validated['action']) {
+                continue;
+            }
+
+            $this->orders->updateFulfillment($order, [
+                'status' => $validated['action'],
+                'carrier' => $order->carrier,
+                'tracking_number' => $order->tracking_number,
+            ]);
+
+            $updated++;
+        }
+
+        return back()->with('success', $updated.' order(s) updated.');
+    }
+
     public function refund(Order $order): RedirectResponse
     {
         try {

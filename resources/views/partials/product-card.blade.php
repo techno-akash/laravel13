@@ -1,6 +1,27 @@
 @php($image = $product->primaryImage())
 
 <article class="card">
+    @if ($product->isOnSale())
+        <span class="badge card-badge">Sale</span>
+    @elseif ($product->isLowStock())
+        <span class="badge card-badge">Only {{ $product->stock }} left</span>
+    @endif
+
+    @auth
+        @php($saved = in_array($product->id, $wishlistIds ?? [], true))
+        <form action="{{ $saved ? route('wishlist.destroy', $product) : route('wishlist.store', $product) }}" method="POST" class="card-wishlist">
+            @csrf
+            @if ($saved)
+                @method('DELETE')
+            @endif
+            <button type="submit" @class(['wishlist-button', 'is-saved' => $saved])
+                aria-label="{{ $saved ? 'Remove '.$product->name.' from wishlist' : 'Add '.$product->name.' to wishlist' }}"
+                title="{{ $saved ? 'Remove from wishlist' : 'Add to wishlist' }}">
+                <x-icon name="heart" />
+            </button>
+        </form>
+    @endauth
+
     <a href="{{ route('products.show', $product) }}" @class(['card-media', 'card-media--placeholder' => ! $image]) aria-label="{{ $product->name }}">
         @if ($image)
             <img src="{{ $image->url() }}" alt="{{ $product->name }}" loading="lazy">

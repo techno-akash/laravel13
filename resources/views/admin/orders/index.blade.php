@@ -8,6 +8,21 @@
         <a href="{{ route('admin.orders.export', request()->query()) }}" class="btn"><x-icon name="receipt" /> Export CSV</a>
     </div>
 
+    <form id="orders-bulk-form" action="{{ route('admin.orders.bulk') }}" method="POST" class="admin-bulk-form" aria-label="Bulk order actions">
+        @csrf
+        <select name="action" aria-label="Bulk order action" required>
+            <option value="">Bulk action…</option>
+            <option value="processing">Mark processing</option>
+            <option value="shipped">Mark shipped</option>
+            <option value="delivered">Mark delivered</option>
+            <option value="cancelled">Cancel &amp; restore stock</option>
+        </select>
+        <button type="submit" class="btn small primary"><x-icon name="check" /> Apply to selected</button>
+        @if ($errors->any())
+            <p class="field-error" role="alert">{{ $errors->first() }}</p>
+        @endif
+    </form>
+
     <x-admin-results :paginator="$orders" label="Orders" noun="order" empty="No orders found.">
         <x-slot:controls>
             <x-admin-table-filters :action="route('admin.orders.index')" :filters="$filters"
@@ -32,6 +47,9 @@
         <table class="admin-orders-table" role="table">
             <thead role="rowgroup">
                 <tr role="row">
+                    <th scope="col" role="columnheader">
+                        <input type="checkbox" form="orders-bulk-form" data-bulk-select-all="orders" aria-label="Select all orders on this page">
+                    </th>
                     <th scope="col" role="columnheader">Order</th>
                     <th scope="col" role="columnheader">Customer</th>
                     <th scope="col" role="columnheader">Items</th>
@@ -45,6 +63,10 @@
             <tbody role="rowgroup">
                 @foreach ($orders as $order)
                     <tr role="row">
+                        <td role="cell">
+                            <input type="checkbox" form="orders-bulk-form" name="ids[]" value="{{ $order->id }}"
+                                data-bulk-item="orders" aria-label="Select order #{{ $order->id }}">
+                        </td>
                         <td class="admin-order-id" role="cell">#{{ $order->id }}</td>
                         <td class="admin-order-customer" role="cell">
                             <strong>{{ $order->name }}</strong>
@@ -60,7 +82,7 @@
                         </td>
                         <td class="admin-order-payment" role="cell">
                             <small class="admin-order-mobile-label" aria-hidden="true">Payment</small>
-                            {{ match ($order->payment_method) { 'cod' => 'Cash on delivery', 'paypal' => 'PayPal', default => ucfirst($order->payment_method) } }}
+                            {{ match ($order->payment_method) { 'cod' => 'Cash on delivery', 'paypal' => 'PayPal', 'stripe' => 'Stripe', default => ucfirst($order->payment_method) } }}
                             <small>{{ ucfirst($order->payment_status) }}</small>
                         </td>
                         <td class="admin-order-state" role="cell">
@@ -81,3 +103,33 @@
         </table>
     </x-admin-results>
 @endsection
+
+@push('scripts')
+    <script>
+        (() => {
+            const master = document.querySelector('[data-bulk-select-all="orders"]');
+            const items = () => Array.from(document.querySelectorAll('[data-bulk-item="orders"]'));
+
+            if (!master) {
+                return;
+            }
+
+            const sync = () => {
+                const all = items();
+                master.checked = all.length > 0 && all.every(item => item.checked);
+                master.indeterminate = all.some(item => item.checked) && !master.checked;
+            };
+
+            master.addEventListener('change', () => {
+                items().forEach(item => { item.checked = master.checked; });
+                sync();
+            });
+
+            document.addEventListener('change', event => {
+                if (event.target.matches('[data-bulk-item="orders"]')) {
+                    sync();
+                }
+            });
+        })();
+    </script>
+@endpush

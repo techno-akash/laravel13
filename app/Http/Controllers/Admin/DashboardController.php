@@ -31,7 +31,7 @@ class DashboardController extends Controller
             ->orderBy('stock')
             ->orderBy('id')
             ->limit(5)
-            ->get(['id', 'name', 'sku', 'stock']);
+            ->get(['id', 'name', 'slug', 'sku', 'stock']);
 
         return view('admin.dashboard', compact('stats', 'recentOrders', 'lowStockProducts'));
     }

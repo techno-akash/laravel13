@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -80,14 +81,15 @@ class OrderService
             }
 
             $subtotal = round($subtotal, 2);
-            $coupon = $this->resolveCoupon($subtotal, $user);
-            $discount = $coupon?->discountFor($subtotal) ?? 0.0;
+            $coupon = $this->resolveCoupon($subtotal, $user, $lines);
+            $eligibleSubtotal = $coupon ? $this->eligibleSubtotalForLines($coupon, $lines) : 0.0;
+            $discount = $coupon?->discountFor($subtotal, $eligibleSubtotal) ?? 0.0;
             $merchandiseTotal = max(0, $subtotal - $discount);
             $shipping = $this->cart->shippingFor($merchandiseTotal);
             $tax = $this->cart->taxFor($merchandiseTotal);
             $total = round($merchandiseTotal + $shipping + $tax, 2);
 
-            if ($user?->is_admin && isset($data['custom_total']) && $data['custom_total'] !== '') {
+            if (config('app.admin_test_pricing', false) && $user?->is_admin && isset($data['custom_total']) && $data['custom_total'] !== '') {
                 $total = round(max(0, (float) $data['custom_total']), 2);
             }
 
@@ -128,6 +130,12 @@ class OrderService
 
             $coupon?->increment('used_count');
 
+            $order->statusHistories()->create([
+                'status' => 'placed',
+                'changed_by' => $user?->id,
+                'note' => 'Order placed',
+            ]);
+
             return $order;
         });
 
@@ -142,10 +150,16 @@ class OrderService
             return;
         }
 
+        $previousStatus = $order->status;
+
         $order->update([
             'payment_status' => 'paid',
             'status' => $order->status === 'placed' ? 'processing' : $order->status,
         ]);
+
+        if ($order->status !== $previousStatus) {
+            $this->recordStatus($order, $order->status, 'Payment received');
+        }
 
         $this->mailer->paymentReceived($order->refresh());
     }
@@ -163,6 +177,7 @@ class OrderService
                 'status' => 'cancelled',
             ]);
 
+            $this->recordStatus($order, 'cancelled', 'Payment failed');
             $this->restoreStock($order);
         });
 
@@ -181,6 +196,7 @@ class OrderService
             }
 
             $order->update(['status' => 'cancelled']);
+            $this->recordStatus($order, 'cancelled', 'Cancelled by customer');
             $this->restoreStock($order);
         });
 
@@ -210,6 +226,7 @@ class OrderService
                 'refunded_at' => now(),
             ]);
 
+            $this->recordStatus($order, 'cancelled', 'Refund issued');
             $this->restoreStock($order);
         });
 
@@ -229,6 +246,7 @@ class OrderService
         DB::transaction(function () use ($order, $data, $status): void {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
             $wasCancelled = $order->status === 'cancelled';
+            $statusChanged = $order->status !== $status;
 
             $order->update([
                 'status' => $status,
@@ -237,6 +255,14 @@ class OrderService
                 'shipped_at' => $status === 'shipped' && $order->shipped_at === null ? now() : $order->shipped_at,
                 'delivered_at' => $status === 'delivered' && $order->delivered_at === null ? now() : $order->delivered_at,
             ]);
+
+            if ($statusChanged) {
+                $note = $status === 'shipped' && filled($order->tracking_number)
+                    ? 'Tracking: '.trim(($order->carrier ? $order->carrier.' ' : '').$order->tracking_number)
+                    : null;
+
+                $this->recordStatus($order, $status, $note);
+            }
 
             if ($status === 'cancelled' && ! $wasCancelled) {
                 $this->restoreStock($order);
@@ -290,7 +316,10 @@ class OrderService
         $order->forceFill(['stock_restored_at' => now()])->save();
     }
 
-    private function resolveCoupon(float $subtotal, ?User $user): ?Coupon
+    /**
+     * @param  array<int, array{product: Product, variation: ProductVariation|null, quantity: int, price: float, subtotal: float}>  $lines
+     */
+    private function resolveCoupon(float $subtotal, ?User $user, array $lines): ?Coupon
     {
         $code = session('coupon');
 
@@ -300,6 +329,39 @@ class OrderService
 
         $coupon = Coupon::query()->where('code', $code)->lockForUpdate()->first();
 
-        return $coupon?->isValidFor($subtotal, $user) ? $coupon : null;
+        if (! $coupon) {
+            return null;
+        }
+
+        return $coupon->isValidFor($subtotal, $user, $this->eligibleSubtotalForLines($coupon, $lines)) ? $coupon : null;
+    }
+
+    /**
+     * @param  array<int, array{product: Product, variation: ProductVariation|null, quantity: int, price: float, subtotal: float}>  $lines
+     */
+    private function eligibleSubtotalForLines(Coupon $coupon, array $lines): float
+    {
+        if (! $coupon->isScoped()) {
+            return round(array_sum(array_column($lines, 'subtotal')), 2);
+        }
+
+        $eligible = 0.0;
+
+        foreach ($lines as $line) {
+            if ($coupon->appliesToProduct($line['product'])) {
+                $eligible += (float) $line['subtotal'];
+            }
+        }
+
+        return round($eligible, 2);
+    }
+
+    private function recordStatus(Order $order, string $status, ?string $note = null): void
+    {
+        $order->statusHistories()->create([
+            'status' => $status,
+            'changed_by' => Auth::id(),
+            'note' => $note,
+        ]);
     }
 }

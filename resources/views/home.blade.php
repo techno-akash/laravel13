@@ -3,6 +3,22 @@
 @section('title', 'Shop')
 
 @section('content')
+    @php
+        $hasCatalogFilters = $search !== '' || $minPrice !== null || $maxPrice !== null || $inStock || filled($sort);
+        $breadcrumbItems = [
+            ['label' => 'Home', 'url' => ($category || $search !== '' || $hasCatalogFilters) ? route('home') : null],
+        ];
+        if ($category) {
+            $breadcrumbItems[] = [
+                'label' => $category->name,
+                'url' => $search !== '' || $hasCatalogFilters ? route('home', ['category' => $category->slug]) : null,
+            ];
+        }
+        if ($search !== '') {
+            $breadcrumbItems[] = ['label' => 'Search results'];
+        }
+    @endphp
+    <x-breadcrumbs :items="$breadcrumbItems" />
     @if ($categories->isNotEmpty() || $category)
         @php($searchParameters = $search === '' ? [] : ['q' => $search])
         <nav class="catalog-categories" aria-label="Shop by category">
@@ -81,8 +97,12 @@
                 <input type="number" name="max_price" min="0" step="0.01"
                     value="{{ $maxPrice !== null ? number_format($maxPrice, 2, '.', '') : '' }}" placeholder="Any">
             </label>
+            <label class="catalog-checkbox">
+                <input type="checkbox" name="in_stock" value="1" @checked($inStock)>
+                <span>In stock only</span>
+            </label>
             <button type="submit" class="btn small">Apply</button>
-            @if ($sort || $minPrice !== null || $maxPrice !== null)
+            @if ($sort || $minPrice !== null || $maxPrice !== null || $inStock)
                 <a href="{{ route('home', array_filter(['q' => $search !== '' ? $search : null, 'category' => $category?->slug])) }}"
                     class="btn small ghost">Clear filters</a>
             @endif

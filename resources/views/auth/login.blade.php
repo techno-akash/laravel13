@@ -30,7 +30,10 @@
                     @error('password') <small>{{ $message }}</small> @enderror
                 </div>
 
-                <label class="check-row"><input type="checkbox" name="remember"> Remember me</label>
+                <div class="check-row" style="justify-content:space-between;">
+                    <label><input type="checkbox" name="remember"> Remember me</label>
+                    <a href="{{ route('password.request') }}">Forgot password?</a>
+                </div>
 
                 <div class="form-actions">
                     <button type="submit" class="btn primary block"><x-icon name="login" /> Login</button>

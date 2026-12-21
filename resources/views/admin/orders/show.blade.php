@@ -40,7 +40,7 @@
                     </table>
                 </x-admin-results>
 
-                <div class="summary" style="margin-top:16px;">
+                <div class="summary order-totals">
                     <div class="line"><span>Subtotal</span><span>${{ number_format((float) $order->subtotal, 2) }}</span></div>
                     <div class="line"><span>Discount</span><span>-${{ number_format((float) $order->discount, 2) }}</span></div>
                     <div class="line"><span>Shipping</span><span>{{ (float) $order->shipping > 0 ? '$'.number_format((float) $order->shipping, 2) : 'Free' }}</span></div>

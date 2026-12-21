@@ -194,8 +194,14 @@ test('a valid coupon reduces the cart total', function () {
         ->assertSee('-$10.00');
 });
 
-test('checkout requires authentication', function () {
-    $this->get('/checkout')->assertRedirect(route('login'));
+test('guests can view checkout with items in their cart', function () {
+    $product = Product::factory()->create(['name' => 'Guest Checkout Item', 'stock' => 4]);
+
+    $this->post(route('cart.add', $product), ['quantity' => 1]);
+    $this->get('/checkout')
+        ->assertOk()
+        ->assertSee('Guest Checkout Item')
+        ->assertSee('Place order');
 });
 
 test('cart and checkout show product photos and prefer the selected variation photo', function () {

@@ -25,7 +25,7 @@ class MarketingService
         return [
             'name' => 'view_item',
             'data' => [
-                'currency' => 'USD',
+                'currency' => config('services.paypal.currency', 'USD'),
                 'value' => $price,
                 'items' => [[
                     'item_id' => (string) $product->id,

@@ -41,7 +41,7 @@
     @if ($lowStockProducts->isNotEmpty())
         <section class="section" id="low-stock">
             <div class="page-head">
-                <h2 style="margin:0;">Low Stock Products</h2>
+                <h2>Low Stock Products</h2>
                 <a href="{{ route('admin.products.index', ['sort' => 'stock']) }}" class="btn ghost">View All Products <x-icon name="forward" /></a>
             </div>
             <div class="table-wrap">
@@ -71,7 +71,7 @@
 
     <section class="section" id="recent-orders">
         <div class="page-head">
-            <h2 style="margin:0;">Recent Orders</h2>
+            <h2>Recent Orders</h2>
             <a href="{{ route('admin.orders.index') }}" class="btn ghost">View All Orders <x-icon name="forward" /></a>
         </div>
 

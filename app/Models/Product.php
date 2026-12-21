@@ -125,4 +125,22 @@ class Product extends Model
     {
         return $this->stock > 0;
     }
+
+    public function isOnSale(): bool
+    {
+        return $this->originalPrice() !== null;
+    }
+
+    public function isLowStock(): bool
+    {
+        return $this->stock > 0 && $this->stock <= 5;
+    }
+
+    /**
+     * @return HasMany<Wishlist, $this>
+     */
+    public function wishlists(): HasMany
+    {
+        return $this->hasMany(Wishlist::class);
+    }
 }

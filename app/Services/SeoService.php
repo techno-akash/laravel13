@@ -50,14 +50,14 @@ class SeoService
             $schema['offers'] = [
                 '@type' => 'Offer',
                 'url' => $canonical,
-                'priceCurrency' => 'USD',
+                'priceCurrency' => config('services.paypal.currency', 'USD'),
                 'price' => $product->price,
                 'availability' => $product->inStock() ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
             ];
         } elseif ($variants->isNotEmpty()) {
             $schema['offers'] = [
                 '@type' => 'AggregateOffer',
-                'priceCurrency' => 'USD',
+                'priceCurrency' => config('services.paypal.currency', 'USD'),
                 'lowPrice' => $variants->first()->price,
                 'highPrice' => $variants->last()->price,
                 'offerCount' => $variants->count(),

@@ -20,6 +20,12 @@
         ])->values();
     @endphp
 
+    <x-breadcrumbs :items="array_values(array_filter([
+        ['label' => 'Home', 'url' => route('home')],
+        $product->category ? ['label' => $product->category->name, 'url' => route('home', ['category' => $product->category->slug])] : null,
+        ['label' => $product->name],
+    ]))" />
+
     <div class="page-head">
         <a href="{{ route('home') }}" class="btn ghost"><x-icon name="back" /> Back to shop</a>
 
@@ -59,6 +65,18 @@
 
         <div>
             <h1>{{ $product->name }}</h1>
+            @auth
+                @php($saved = in_array($product->id, $wishlistIds ?? [], true))
+                <form action="{{ $saved ? route('wishlist.destroy', $product) : route('wishlist.store', $product) }}" method="POST" style="margin:0 0 10px;">
+                    @csrf
+                    @if ($saved)
+                        @method('DELETE')
+                    @endif
+                    <button type="submit" class="btn small ghost">
+                        <x-icon name="heart" /> {{ $saved ? 'Remove from wishlist' : 'Add to wishlist' }}
+                    </button>
+                </form>
+            @endauth
             <a class="product-rating-link" href="#reviews">
                 <span aria-hidden="true">★</span>
                 @if ($reviews->total())
@@ -186,6 +204,17 @@
             <h2>Related products</h2>
             <div class="grid">
                 @foreach ($related as $item)
+                    @include('partials.product-card', ['product' => $item])
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    @if ($recentlyViewed->isNotEmpty())
+        <section class="section">
+            <h2>Recently viewed</h2>
+            <div class="grid">
+                @foreach ($recentlyViewed as $item)
                     @include('partials.product-card', ['product' => $item])
                 @endforeach
             </div>

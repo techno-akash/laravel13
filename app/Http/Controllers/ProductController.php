@@ -13,7 +13,7 @@ class ProductController extends Controller
 {
     public function show(Request $request, Product $product, ProductReviewService $reviewService, SeoService $seoService, MarketingService $marketing): View
     {
-        $product->load(['images', 'attributeValues.attribute', 'variations.attributeValues']);
+        $product->load(['category', 'images', 'attributeValues.attribute', 'variations.attributeValues']);
         $reviews = $product->visibleReviews()->with('user:id,name')->latest('updated_at')->orderByDesc('id')
             ->paginate(6, pageName: 'review_page')->fragment('reviews');
         $averageRating = $reviews->total() ? (float) $product->visibleReviews()->avg('rating') : 0.0;
@@ -35,8 +35,25 @@ class ProductController extends Controller
 
         $related = $relatedQuery->latest()->orderByDesc('id')->take(4)->get();
 
+        $wishlistIds = $user?->wishlists()->pluck('product_id')->all() ?? [];
+        $recentIds = array_values(array_filter(
+            (array) $request->session()->get('recently_viewed', []),
+            fn (int|string $id): bool => (int) $id !== $product->id,
+        ));
+        $recentlyViewed = $recentIds === []
+            ? collect()
+            : Product::query()->with('images')->whereKey($recentIds)->get()
+                ->sortBy(fn (Product $item): int|false => array_search($item->id, $recentIds, true))
+                ->take(4)
+                ->values();
+
+        $request->session()->put('recently_viewed', array_slice(array_values(array_unique(array_merge(
+            [$product->id],
+            (array) $request->session()->get('recently_viewed', []),
+        ))), 0, 8));
+
         return view('products.show', compact(
-            'product', 'related', 'reviews', 'averageRating', 'canReview', 'ownReview', 'variations', 'initialVariation', 'seo', 'marketingEvent',
+            'product', 'related', 'recentlyViewed', 'reviews', 'averageRating', 'canReview', 'ownReview', 'variations', 'initialVariation', 'seo', 'marketingEvent', 'wishlistIds',
         ));
     }
 }

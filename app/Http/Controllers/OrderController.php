@@ -20,16 +20,25 @@ class OrderController extends Controller
 
     public function show(Request $request, Order $order): View
     {
-        abort_unless($order->user_id === $request->user()->id || $request->user()->is_admin, 403);
+        $this->authorizeOrder($request, $order);
 
-        $order->load('items');
+        $order->load(['items', 'returnRequest', 'statusHistories.changedBy']);
 
         return view('orders.show', compact('order'));
     }
 
+    public function invoice(Request $request, Order $order): View
+    {
+        $this->authorizeOrder($request, $order);
+
+        $order->load('items');
+
+        return view('orders.invoice', compact('order'));
+    }
+
     public function cancel(Request $request, Order $order, OrderService $orders): RedirectResponse
     {
-        abort_unless($order->user_id === $request->user()->id, 403);
+        $this->authorizeOrder($request, $order);
 
         try {
             $orders->cancel($order);
@@ -38,5 +47,10 @@ class OrderController extends Controller
         }
 
         return redirect()->route('orders.show', $order)->with('success', 'Order cancelled.');
+    }
+
+    private function authorizeOrder(Request $request, Order $order): void
+    {
+        abort_unless($order->isAccessibleBy($request->user(), (array) $request->session()->get('guest_orders', [])), 403);
     }
 }

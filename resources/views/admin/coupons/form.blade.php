@@ -55,6 +55,32 @@
 
                 <div class="field-row">
                     <div class="field">
+                        <label>Product scope</label>
+                        <select name="product_id">
+                            <option value="">All products</option>
+                            @foreach ($products as $product)
+                                <option value="{{ $product->id }}" @selected((int) old('product_id', $coupon->product_id) === $product->id)>{{ $product->name }}</option>
+                            @endforeach
+                        </select>
+                        <small class="muted">Optional: restrict this coupon to one product.</small>
+                        @error('product_id') <small>{{ $message }}</small> @enderror
+                    </div>
+
+                    <div class="field">
+                        <label>Category scope</label>
+                        <select name="category_id">
+                            <option value="">All categories</option>
+                            @foreach ($categories as $category)
+                                <option value="{{ $category->id }}" @selected((int) old('category_id', $coupon->category_id) === $category->id)>{{ $category->name }}</option>
+                            @endforeach
+                        </select>
+                        <small class="muted">Optional: restrict this coupon to one category.</small>
+                        @error('category_id') <small>{{ $message }}</small> @enderror
+                    </div>
+                </div>
+
+                <div class="field-row">
+                    <div class="field">
                         <label>Usage Limit</label>
                         <input type="number" min="1" name="usage_limit" value="{{ old('usage_limit', $coupon->usage_limit) }}">
                         <small class="muted">Leave blank for unlimited uses.</small>
@@ -68,6 +94,11 @@
                         @error('per_user_limit') <small>{{ $message }}</small> @enderror
                     </div>
                 </div>
+
+                <label class="check-row">
+                    <input type="checkbox" name="first_order_only" value="1" @checked(old('first_order_only', $coupon->first_order_only ?? false))>
+                    First order only (signed-in customers with no previous orders)
+                </label>
 
                 <label class="check-row">
                     <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $coupon->is_active ?? true))>
