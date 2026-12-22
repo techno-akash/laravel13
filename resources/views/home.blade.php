@@ -254,14 +254,11 @@
 @push('scripts')
     <script>
         (() => {
-            const form = document.querySelector('[data-catalog-filters]');
-            const toggle = document.querySelector('[data-catalog-filter-toggle]');
             const scrollKey = 'catalog-filter-scroll-y';
-            if (!form) {
-                return;
-            }
+            const mobileQuery = window.matchMedia('(max-width: 760px)');
+            let activeController = null;
 
-            const restoreScroll = () => {
+            const restoreFallbackScroll = () => {
                 const saved = sessionStorage.getItem(scrollKey);
                 if (saved === null) {
                     return;
@@ -275,32 +272,158 @@
                 requestAnimationFrame(() => window.scrollTo(0, top));
             };
 
-            const rememberScroll = () => {
-                sessionStorage.setItem(scrollKey, String(window.scrollY));
-            };
-
-            const mobileQuery = window.matchMedia('(max-width: 760px)');
-            const setExpanded = (expanded) => {
+            const syncFilterLayout = () => {
+                const form = document.querySelector('[data-catalog-filters]');
+                const toggle = document.querySelector('[data-catalog-filter-toggle]');
+                if (!form) {
+                    return;
+                }
+                const expanded = !mobileQuery.matches;
                 form.classList.toggle('is-collapsed', !expanded);
                 toggle?.setAttribute('aria-expanded', String(expanded));
             };
-            const syncLayout = () => setExpanded(!mobileQuery.matches);
 
-            restoreScroll();
-            syncLayout();
-            mobileQuery.addEventListener?.('change', syncLayout);
-            toggle?.addEventListener('click', () => {
-                setExpanded(form.classList.contains('is-collapsed'));
-            });
-            form.addEventListener('submit', rememberScroll);
-            document.addEventListener('click', (event) => {
-                const link = event.target.closest('a[href]');
-                if (link && link.closest('.catalog-filters, .catalog-active-filters, .catalog-empty')) {
-                    rememberScroll();
+            const syncHead = (newDoc) => {
+                document.title = newDoc.title;
+                ['meta[name="description"]', 'meta[name="robots"]', 'link[rel="canonical"]'].forEach((selector) => {
+                    const next = newDoc.head.querySelector(selector);
+                    const current = document.head.querySelector(selector);
+                    if (!next) {
+                        current?.remove();
+                        return;
+                    }
+                    const node = document.importNode(next, true);
+                    if (current) {
+                        current.replaceWith(node);
+                    } else {
+                        document.head.appendChild(node);
+                    }
+                });
+            };
+
+            const buildFilterUrl = (form) => {
+                const params = new URLSearchParams();
+                new FormData(form).forEach((value, key) => {
+                    const normalized = typeof value === 'string' ? value.trim() : String(value);
+                    if (normalized !== '') {
+                        params.append(key, normalized);
+                    }
+                });
+                const url = new URL(form.action, window.location.origin);
+                url.search = params.toString();
+                return url.href;
+            };
+
+            const loadCatalog = async (url, { push = true, scrollTo = null } = {}) => {
+                const preservedScroll = window.scrollY;
+                activeController?.abort();
+                const controller = new AbortController();
+                activeController = controller;
+                const main = document.querySelector('main');
+                if (!main) {
+                    window.location.assign(url);
+                    return;
                 }
+                main.classList.add('is-loading');
+                main.setAttribute('aria-busy', 'true');
+
+                try {
+                    const response = await fetch(url, {
+                        headers: { Accept: 'text/html' },
+                        credentials: 'same-origin',
+                        signal: controller.signal,
+                    });
+                    if (!response.ok) {
+                        throw new Error('Catalog request failed');
+                    }
+                    const html = await response.text();
+                    const newDoc = new DOMParser().parseFromString(html, 'text/html');
+                    const newMain = newDoc.querySelector('main');
+                    if (!newMain) {
+                        throw new Error('Catalog response is incomplete');
+                    }
+                    const finalUrl = response.url || url;
+                    if (push && finalUrl !== window.location.href) {
+                        history.replaceState({ ...(history.state || {}), catalogScrollY: preservedScroll }, '', window.location.href);
+                        history.pushState({ catalog: true, catalogScrollY: preservedScroll }, '', finalUrl);
+                    }
+                    main.innerHTML = newMain.innerHTML;
+                    syncHead(newDoc);
+                    syncFilterLayout();
+                    const restored = scrollTo !== null ? scrollTo : preservedScroll;
+                    window.scrollTo(0, restored);
+                    requestAnimationFrame(() => window.scrollTo(0, restored));
+                } catch (error) {
+                    if (error.name === 'AbortError') {
+                        return;
+                    }
+                    sessionStorage.setItem(scrollKey, String(preservedScroll));
+                    window.location.assign(url);
+                } finally {
+                    if (activeController === controller) {
+                        activeController = null;
+                        main.classList.remove('is-loading');
+                        main.removeAttribute('aria-busy');
+                    }
+                }
+            };
+
+            restoreFallbackScroll();
+            syncFilterLayout();
+            mobileQuery.addEventListener?.('change', syncFilterLayout);
+
+            document.addEventListener('submit', (event) => {
+                const form = event.target.closest('[data-catalog-filters]');
+                if (!form) {
+                    return;
+                }
+                event.preventDefault();
+                loadCatalog(buildFilterUrl(form));
             });
-            form.querySelector('select[name="sort"]')?.addEventListener('change', () => form.requestSubmit());
-            form.querySelector('input[name="in_stock"]')?.addEventListener('change', () => form.requestSubmit());
+
+            document.addEventListener('change', (event) => {
+                const form = event.target.closest('[data-catalog-filters]');
+                if (!form || !event.target.matches('select[name="sort"], input[name="in_stock"]')) {
+                    return;
+                }
+                loadCatalog(buildFilterUrl(form));
+            });
+
+            document.addEventListener('click', (event) => {
+                const toggle = event.target.closest('[data-catalog-filter-toggle]');
+                if (toggle) {
+                    const form = document.querySelector('[data-catalog-filters]');
+                    if (form) {
+                        const expanded = form.classList.contains('is-collapsed');
+                        form.classList.toggle('is-collapsed', !expanded);
+                        toggle.setAttribute('aria-expanded', String(expanded));
+                    }
+                    return;
+                }
+
+                const link = event.target.closest('a[href]');
+                if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey
+                    || event.shiftKey || event.altKey || (link.target && link.target !== '_self')
+                    || link.hasAttribute('download')) {
+                    return;
+                }
+                if (!link.closest('.catalog-categories, .catalog-filters, .catalog-active-filters, .catalog-empty, .pagination')) {
+                    return;
+                }
+                const url = new URL(link.href, window.location.origin);
+                if (url.origin !== window.location.origin) {
+                    return;
+                }
+                event.preventDefault();
+                loadCatalog(url.href);
+            });
+
+            window.addEventListener('popstate', (event) => {
+                const targetScroll = event.state && Number.isFinite(event.state.catalogScrollY)
+                    ? event.state.catalogScrollY
+                    : 0;
+                loadCatalog(window.location.href, { push: false, scrollTo: targetScroll });
+            });
         })();
     </script>
 @endpush

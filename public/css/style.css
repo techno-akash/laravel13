@@ -2878,6 +2878,16 @@ fieldset[hidden] {
     font-size: 14px;
 }
 
+.catalog-grid,
+.catalog-empty {
+    transition: opacity 0.15s ease;
+}
+
+.store-page > main.is-loading .catalog-grid,
+.store-page > main.is-loading .catalog-empty {
+    opacity: 0.5;
+}
+
 @media (max-width: 900px) {
     .catalog-filter-controls {
         grid-template-columns: repeat(2, minmax(0, 1fr));
