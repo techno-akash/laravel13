@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>document.documentElement.classList.add('js');</script>
     @php
         $pageTitle = $seo['title'] ?? trim($__env->yieldContent('title'));
         $siteName = config('app.store_name');
@@ -50,6 +51,8 @@
 </head>
 
 <body class="store-page">
+    @include('partials.page-loader')
+
     <header class="site-header store-header">
         @if (filled($siteMarquee))
             <div class="store-announcement">
