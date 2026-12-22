@@ -297,6 +297,8 @@ test('storefront products can be sorted and filtered by price range', function (
 
     $this->get(route('home', ['sort' => 'price-asc']))
         ->assertOk()
+        ->assertSee('Sort: Price: Low to High')
+        ->assertSee('aria-label="Remove Sort: Price: Low to High filter"', false)
         ->assertSeeInOrder(['Cheap Lamp', 'Mid Lamp', 'Expensive Lamp']);
 
     $this->get(route('home', ['sort' => 'price-desc']))
@@ -305,6 +307,8 @@ test('storefront products can be sorted and filtered by price range', function (
 
     $this->get(route('home', ['min_price' => 40, 'max_price' => 60]))
         ->assertOk()
+        ->assertSee('Price: $40.00 – $60.00')
+        ->assertSee('aria-label="Remove Price: $40.00 – $60.00 filter"', false)
         ->assertSee('Mid Lamp')
         ->assertDontSee('Cheap Lamp')
         ->assertDontSee('Expensive Lamp');

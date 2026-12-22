@@ -562,7 +562,9 @@ test('customers can filter catalog results to in-stock products', function () {
         ->assertSee('Available Widget')
         ->assertSee('Variation Stock Widget')
         ->assertDontSee('Sold Out Widget')
-        ->assertSee('In stock only');
+        ->assertSee('In stock only')
+        ->assertSee('aria-label="Remove In stock only filter"', false)
+        ->assertSee('Showing 1–2 of 2 products');
 });
 
 test('storefront pages show breadcrumb navigation', function () {
@@ -693,14 +695,14 @@ test('admins can view a date-range sales report with totals and exports', functi
         ->toContain(config('app.store_name'))
         ->toContain('Sales Report')
         ->toContain(Carbon::parse($range['from'])->format('m/d/Y').' - '.Carbon::parse($range['to'])->format('m/d/Y'))
-        ->toContain('Summary')
-        ->toContain('Daily Breakdown')
-        ->toContain('Top Products')
+        ->toContain('Date')
+        ->toContain('Units Sold')
         ->toContain('Report Bestseller')
-        ->toContain('<mergeCell ref="A1:G1"/>')
+        ->toContain('<mergeCell ref="A7:C7"/>')
         ->toContain('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
+        ->toContain('showGridLines="1"')
         ->toContain('orientation="landscape"')
-        ->toContain('width="24"')
+        ->toContain('width="26"')
         ->not->toContain('Old Report Item')
         ->not->toContain('Cancelled Report Item');
 
