@@ -2,9 +2,9 @@
 
 <article class="card">
     @if ($product->isOnSale())
-        <span class="badge card-badge">Sale</span>
+        <span class="badge card-badge card-badge-sale">Sale</span>
     @elseif ($product->isLowStock())
-        <span class="badge card-badge">Only {{ $product->stock }} left</span>
+        <span class="badge card-badge card-badge-stock">Only {{ $product->stock }} left</span>
     @endif
 
     @auth

@@ -63,7 +63,7 @@
             @endif
         </div>
 
-        <div>
+        <div class="product-info">
             <h1>{{ $product->name }}</h1>
             @auth
                 @php($saved = in_array($product->id, $wishlistIds ?? [], true))
@@ -194,6 +194,11 @@
                     <p class="badge">Out of stock</p>
                 @endif
             @endif
+            <ul class="product-trust" aria-label="Shopping benefits">
+                <li><x-icon name="check" /> Secure checkout</li>
+                <li><x-icon name="package" /> Fast dispatch</li>
+                <li><x-icon name="refresh" /> Easy returns</li>
+            </ul>
         </div>
     </div>
 

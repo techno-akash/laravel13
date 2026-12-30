@@ -96,29 +96,67 @@
     @if ($featured->isNotEmpty())
         @php($spotlight = $featured->first())
         @php($spotlightImage = $spotlight->primaryImage())
-        <section class="catalog-section" aria-labelledby="featured-heading">
-            <div class="catalog-banner">
+        <section class="catalog-section catalog-hero-section" aria-labelledby="featured-heading">
+            <div @class(['catalog-banner', 'catalog-banner--no-media' => ! $spotlightImage])>
                 <div class="catalog-banner-copy">
-                    <p class="catalog-banner-label">Featured products</p>
+                    <p class="catalog-banner-label"><span class="catalog-banner-dot" aria-hidden="true"></span> Featured products</p>
                     <h1 id="featured-heading">{{ $banner->get('banner_title') ?: $spotlight->name }}</h1>
                     @if (filled($banner->get('banner_description') ?: $spotlight->description))
                         <p class="catalog-banner-description">{{ Illuminate\Support\Str::limit($banner->get('banner_description') ?: $spotlight->description, 160, '…', preserveWords: true) }}</p>
                     @endif
-                    <a href="{{ route('products.show', $spotlight) }}" class="btn">View product <x-icon name="forward" /></a>
+                    <div class="catalog-banner-actions">
+                        <a href="{{ route('products.show', $spotlight) }}" class="btn banner-cta">Shop now <x-icon name="forward" /></a>
+                        <a href="#catalog-heading" class="btn banner-cta-secondary">Browse all products</a>
+                    </div>
+                    <ul class="catalog-banner-trust" aria-label="Shopping benefits">
+                        <li><x-icon name="check" /> Secure checkout</li>
+                        <li><x-icon name="package" /> Fast dispatch</li>
+                        <li><x-icon name="refresh" /> Easy returns</li>
+                    </ul>
                 </div>
                 @if ($spotlightImage)
                     <a href="{{ route('products.show', $spotlight) }}" class="catalog-banner-media" aria-label="{{ $spotlight->name }}">
+                        <span class="catalog-banner-media-badge">Trending now</span>
                         <img src="{{ $spotlightImage->url() }}" alt="" fetchpriority="high">
+                        <span class="catalog-banner-media-caption">
+                            <span class="catalog-banner-media-name">{{ $spotlight->name }}</span>
+                            <span class="catalog-banner-media-price">${{ number_format((float) $spotlight->price, 2) }}</span>
+                        </span>
                     </a>
                 @endif
             </div>
             @if ($featured->count() > 1)
+                <div class="catalog-featured-head">
+                    <h2>More from the collection</h2>
+                    <a href="#catalog-heading">View all products <x-icon name="forward" /></a>
+                </div>
                 <div class="grid featured-grid catalog-featured">
                     @foreach ($featured->skip(1) as $product)
                         @include('partials.product-card', ['product' => $product, 'showDescription' => true])
                     @endforeach
                 </div>
             @endif
+        </section>
+    @endif
+
+    @if ($search === '' && $category === null)
+        <section class="store-benefits" aria-label="Why shop with us">
+            <div class="store-benefit">
+                <span class="store-benefit-icon"><x-icon name="check" /></span>
+                <div><strong>Secure checkout</strong><span>Safe, encrypted payments</span></div>
+            </div>
+            <div class="store-benefit">
+                <span class="store-benefit-icon"><x-icon name="package" /></span>
+                <div><strong>Fast dispatch</strong><span>Orders packed with care</span></div>
+            </div>
+            <div class="store-benefit">
+                <span class="store-benefit-icon"><x-icon name="refresh" /></span>
+                <div><strong>Easy returns</strong><span>Request returns online</span></div>
+            </div>
+            <div class="store-benefit">
+                <span class="store-benefit-icon"><x-icon name="message" /></span>
+                <div><strong>Real support</strong><span>Help when you need it</span></div>
+            </div>
         </section>
     @endif
 
