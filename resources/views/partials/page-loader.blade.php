@@ -1,26 +1,77 @@
-<div class="page-loader" data-page-loader aria-hidden="true">
+@php
+    $routeName = request()->route()?->getName() ?? '';
+    $initialVariant = 'content';
+
+    if ($routeName === 'home') {
+        $hasCatalogQuery = collect(['q', 'category', 'sort', 'min_price', 'max_price', 'in_stock'])
+            ->contains(fn (string $key) => filled(request()->query($key)));
+        $initialVariant = $hasCatalogQuery ? 'catalog' : 'home';
+    } elseif ($routeName === 'products.show') {
+        $initialVariant = 'product';
+    } elseif ($routeName === 'cart.index') {
+        $initialVariant = 'cart';
+    } elseif (str_starts_with($routeName, 'checkout.')) {
+        $initialVariant = $routeName === 'checkout.success' ? 'checkout-success' : 'checkout';
+    } elseif (in_array($routeName, ['login', 'register', 'password.request', 'password.reset', 'password.store'], true)) {
+        $initialVariant = 'auth';
+    } elseif ($routeName === 'orders.index') {
+        $initialVariant = 'orders';
+    } elseif ($routeName === 'orders.show') {
+        $initialVariant = 'order-detail';
+    } elseif ($routeName === 'wishlist.index') {
+        $initialVariant = 'wishlist';
+    } elseif ($routeName === 'account.index') {
+        $initialVariant = 'account';
+    } elseif ($routeName === 'pages.show') {
+        $initialVariant = 'page';
+    } elseif (str_starts_with($routeName, 'admin.')) {
+        $initialVariant = match (true) {
+            $routeName === 'admin.dashboard' => 'admin-dashboard',
+            str_starts_with($routeName, 'admin.reports.') => 'admin-report',
+            $routeName === 'admin.settings.logs' => 'admin-logs',
+            in_array($routeName, ['admin.settings.edit', 'admin.marketing.edit', 'admin.marketing.update'], true) => 'admin-form',
+            str_ends_with($routeName, '.create'), str_ends_with($routeName, '.edit') => 'admin-form',
+            in_array($routeName, ['admin.orders.show', 'admin.customers.show'], true) => 'admin-detail',
+            default => 'admin-table',
+        };
+    }
+
+    $loaderVariants = [
+        'home',
+        'catalog',
+        'product',
+        'cart',
+        'checkout',
+        'checkout-success',
+        'auth',
+        'orders',
+        'order-detail',
+        'wishlist',
+        'account',
+        'page',
+        'content',
+        'admin-dashboard',
+        'admin-table',
+        'admin-form',
+        'admin-detail',
+        'admin-report',
+        'admin-logs',
+    ];
+    $isAdminVariant = str_starts_with($initialVariant, 'admin');
+@endphp
+
+<div @class(['page-loader', 'page-loader--admin' => $isAdminVariant]) data-page-loader data-variant="{{ $initialVariant }}" aria-hidden="true">
     <div class="page-loader-shell">
-        <div class="page-loader-top">
-            <span class="skeleton skeleton-brand"></span>
-            <span class="skeleton skeleton-pill"></span>
-            <span class="skeleton skeleton-pill skeleton-pill-sm"></span>
-        </div>
-        <div class="page-loader-body">
-            <span class="skeleton skeleton-title"></span>
-            <span class="skeleton skeleton-subtitle"></span>
-            <div class="page-loader-grid">
-                @for ($i = 0; $i < 6; $i++)
-                    <div class="page-loader-card">
-                        <span class="skeleton skeleton-media"></span>
-                        <span class="skeleton skeleton-line"></span>
-                        <span class="skeleton skeleton-line skeleton-line-short"></span>
-                        <span class="skeleton skeleton-button"></span>
-                    </div>
-                @endfor
-            </div>
-        </div>
+        @include('partials.page-loader-skeleton', ['variant' => $initialVariant])
     </div>
 </div>
+
+@foreach ($loaderVariants as $variant)
+    <template data-page-loader-template="{{ $variant }}">
+        @include('partials.page-loader-skeleton', ['variant' => $variant])
+    </template>
+@endforeach
+
 <script>
     (() => {
         const loader = document.querySelector('[data-page-loader]');
@@ -28,9 +79,111 @@
             return;
         }
 
+        const shell = loader.querySelector('.page-loader-shell');
+        const templates = new Map();
+        document.querySelectorAll('template[data-page-loader-template]').forEach((template) => {
+            templates.set(template.dataset.pageLoaderTemplate, template);
+        });
+
         const startedAt = performance.now();
         const minShow = 220;
         let isHidden = false;
+
+        const resolveVariant = (variant) => {
+            if (variant && templates.has(variant)) {
+                return variant;
+            }
+
+            return templates.has('content') ? 'content' : loader.dataset.variant || 'home';
+        };
+
+        const applyVariant = (variant) => {
+            const resolved = resolveVariant(variant);
+            if (loader.dataset.variant !== resolved && shell) {
+                shell.replaceChildren(templates.get(resolved).content.cloneNode(true));
+                loader.dataset.variant = resolved;
+            }
+
+            loader.classList.toggle('page-loader--admin', resolved.startsWith('admin'));
+        };
+
+        const variantForUrl = (url, override) => {
+            if (override) {
+                return override;
+            }
+
+            const path = url.pathname.replace(/\/+$/, '') || '/';
+
+            if (path === '/') {
+                const keys = ['q', 'category', 'sort', 'min_price', 'max_price', 'in_stock'];
+                return keys.some((key) => (url.searchParams.get(key) || '') !== '') ? 'catalog' : 'home';
+            }
+
+            if (path === '/logout') {
+                return 'home';
+            }
+
+            if (path.startsWith('/admin')) {
+                if (path === '/admin') {
+                    return 'admin-dashboard';
+                }
+
+                const adminPath = path.slice('/admin/'.length);
+                if (adminPath.startsWith('reports/sales')) {
+                    return 'admin-report';
+                }
+                if (adminPath === 'settings/logs') {
+                    return 'admin-logs';
+                }
+                if (adminPath === 'settings' || adminPath === 'marketing') {
+                    return 'admin-form';
+                }
+                if (adminPath.endsWith('/create') || adminPath.endsWith('/edit')) {
+                    return 'admin-form';
+                }
+                if (adminPath.startsWith('products/') && adminPath !== 'products/bulk') {
+                    return 'admin-form';
+                }
+                if (/^(orders|customers)\//.test(adminPath) && adminPath !== 'orders/bulk') {
+                    return 'admin-detail';
+                }
+
+                return 'admin-table';
+            }
+
+            if (path === '/cart' || path.startsWith('/cart/')) {
+                return 'cart';
+            }
+            if (path.startsWith('/checkout/success')) {
+                return 'checkout-success';
+            }
+            if (path === '/checkout' || path.startsWith('/checkout/') || path.startsWith('/payment/')) {
+                return 'checkout';
+            }
+            if (['/login', '/register', '/forgot-password'].includes(path) || path.startsWith('/reset-password') || path.startsWith('/auth/')) {
+                return 'auth';
+            }
+            if (path === '/orders') {
+                return 'orders';
+            }
+            if (path.startsWith('/orders/')) {
+                return 'order-detail';
+            }
+            if (path === '/wishlist' || path.startsWith('/wishlist/')) {
+                return 'wishlist';
+            }
+            if (path === '/account' || path.startsWith('/account/')) {
+                return 'account';
+            }
+            if (path.startsWith('/products/')) {
+                return 'product';
+            }
+            if (path.startsWith('/pages/')) {
+                return 'page';
+            }
+
+            return 'content';
+        };
 
         const hide = (immediate = false) => {
             if (isHidden) {
@@ -41,8 +194,9 @@
             window.setTimeout(() => loader.classList.add('is-hidden'), delay);
         };
 
-        const show = () => {
+        const show = (variant) => {
             isHidden = false;
+            applyVariant(variant);
             loader.classList.remove('is-hidden');
         };
 
@@ -85,7 +239,7 @@
                 return;
             }
 
-            show();
+            show(variantForUrl(url, link.dataset.pageLoaderVariant));
             window.setTimeout(() => {
                 if (event.defaultPrevented) {
                     hide(true);
@@ -103,7 +257,11 @@
                 return;
             }
 
-            show();
+            const submitterAction = event.submitter?.getAttribute('formaction');
+            const action = submitterAction || form.getAttribute('action') || window.location.href;
+            const url = new URL(action, window.location.origin);
+            const variantOverride = event.submitter?.dataset.pageLoaderVariant || form.dataset.pageLoaderVariant;
+            show(variantForUrl(url, variantOverride));
             window.setTimeout(() => {
                 if (event.defaultPrevented) {
                     hide(true);
