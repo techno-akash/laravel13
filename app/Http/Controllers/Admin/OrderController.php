@@ -75,8 +75,9 @@ class OrderController extends Controller
     public function show(Order $order): View
     {
         $items = $order->items()->orderBy('id')->paginate(15);
+        $supportConversation = $order->supportConversations()->with('user:id,name')->latest('last_message_at')->first();
 
-        return view('admin.orders.show', compact('order', 'items'));
+        return view('admin.orders.show', compact('order', 'items', 'supportConversation'));
     }
 
     public function update(Request $request, Order $order): RedirectResponse

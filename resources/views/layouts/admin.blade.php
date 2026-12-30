@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}">
 </head>
 
-<body class="admin-page">
+<body class="admin-page" data-admin-support-unread-url="{{ route('admin.support.unread') }}">
     @include('partials.page-loader')
 
     <script>
@@ -43,6 +43,10 @@
             <a href="{{ route('admin.orders.index') }}" @if (request()->routeIs('admin.orders.*')) aria-current="page" @endif>Orders</a>
             <a href="{{ route('admin.returns.index') }}" @if (request()->routeIs('admin.returns.*')) aria-current="page" @endif>Returns</a>
             <a href="{{ route('admin.customers.index') }}" @if (request()->routeIs('admin.customers.*')) aria-current="page" @endif>Customers</a>
+            <a href="{{ route('admin.support.index') }}" @if (request()->routeIs('admin.support.*')) aria-current="page" @endif>
+                Support
+                <span class="admin-topbar-badge" data-admin-support-unread @if (($supportAdminUnread ?? 0) === 0) hidden @endif>{{ $supportAdminUnread ?? 0 }}</span>
+            </a>
             <a href="{{ route('admin.reports.sales') }}" @if (request()->routeIs('admin.reports.*')) aria-current="page" @endif>Reports</a>
         </nav>
 
@@ -72,6 +76,10 @@
 
         <nav class="admin-navigation" aria-label="Admin navigation">
             <a href="{{ route('admin.dashboard') }}" title="Dashboard" @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif><x-icon name="grid" /> <span>Dashboard</span></a>
+            <a href="{{ route('admin.support.index') }}" title="Support" @if (request()->routeIs('admin.support.*')) aria-current="page" @endif>
+                <x-icon name="message" /> <span>Support</span>
+                <span class="admin-nav-badge" data-admin-support-unread @if (($supportAdminUnread ?? 0) === 0) hidden @endif>{{ $supportAdminUnread ?? 0 }}</span>
+            </a>
             <a href="{{ route('admin.orders.index') }}" title="Orders" @if (request()->routeIs('admin.orders.*')) aria-current="page" @endif><x-icon name="receipt" /> <span>Orders</span></a>
             <a href="{{ route('admin.returns.index') }}" title="Returns" @if (request()->routeIs('admin.returns.*')) aria-current="page" @endif><x-icon name="refresh" /> <span>Returns</span></a>
             <a href="{{ route('admin.customers.index') }}" title="Customers" @if (request()->routeIs('admin.customers.*')) aria-current="page" @endif><x-icon name="user" /> <span>Customers</span></a>
@@ -181,6 +189,8 @@
             page.classList.add('admin-drawer-ready');
         })();
     </script>
+    <script src="{{ asset('js/admin-support.js') }}" defer></script>
+    @stack('scripts')
 </body>
 
 </html>

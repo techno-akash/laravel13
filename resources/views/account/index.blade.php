@@ -13,6 +13,7 @@
         <div class="actions">
             <a href="{{ route('orders.index') }}" class="btn ghost"><x-icon name="receipt" /> My orders ({{ $ordersCount }})</a>
             <a href="{{ route('wishlist.index') }}" class="btn ghost"><x-icon name="heart" /> Wishlist ({{ $wishlistCount }})</a>
+            <a href="{{ route('support.index') }}" class="btn ghost"><x-icon name="message" /> Help &amp; support</a>
         </div>
     </div>
 

@@ -16,6 +16,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductReviewController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\SupportController;
 use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +30,22 @@ Route::get('/sitemap/{section}-{page}.xml', [SitemapController::class, 'section'
     ->whereNumber('page')
     ->name('seo.sitemap.section');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
+
+Route::get('/support', [SupportController::class, 'index'])->name('support.index');
+Route::get('/support/bootstrap', [SupportController::class, 'bootstrap'])->middleware('throttle:120,1')->name('support.bootstrap');
+Route::get('/support/unread', [SupportController::class, 'unread'])->middleware('throttle:120,1')->name('support.unread');
+Route::post('/support/conversations', [SupportController::class, 'store'])
+    ->middleware('throttle:support')
+    ->name('support.conversations.store');
+Route::get('/support/conversations/{conversation}/messages', [SupportController::class, 'poll'])
+    ->middleware('throttle:120,1')
+    ->name('support.conversations.messages');
+Route::post('/support/conversations/{conversation}/messages', [SupportController::class, 'sendMessage'])
+    ->middleware('throttle:support')
+    ->name('support.conversations.messages.store');
+Route::post('/support/conversations/{conversation}/read', [SupportController::class, 'read'])
+    ->middleware('throttle:120,1')
+    ->name('support.conversations.read');
 
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'create'])->name('register');
@@ -125,6 +142,18 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
 
     Route::get('customers', [Admin\CustomerController::class, 'index'])->name('customers.index');
     Route::get('customers/{customer}', [Admin\CustomerController::class, 'show'])->name('customers.show');
+
+    Route::get('support', [Admin\SupportController::class, 'index'])->name('support.index');
+    Route::get('support/list', [Admin\SupportController::class, 'list'])->name('support.list');
+    Route::get('support/unread', [Admin\SupportController::class, 'unread'])->name('support.unread');
+    Route::get('support/{conversation}', [Admin\SupportController::class, 'show'])->name('support.show');
+    Route::get('support/{conversation}/messages', [Admin\SupportController::class, 'messages'])->name('support.messages');
+    Route::post('support/{conversation}/messages', [Admin\SupportController::class, 'storeMessage'])
+        ->middleware('throttle:support')
+        ->name('support.messages.store');
+    Route::patch('support/{conversation}/status', [Admin\SupportController::class, 'updateStatus'])
+        ->middleware('throttle:support')
+        ->name('support.status.update');
 
     Route::get('reports/sales', [Admin\ReportController::class, 'sales'])->name('reports.sales');
     Route::get('reports/sales/print', [Admin\ReportController::class, 'printSales'])->name('reports.sales.print');

@@ -20,6 +20,10 @@
             <a href="{{ route('orders.invoice', $order) }}" class="btn ghost" target="_blank" rel="noopener">
                 <x-icon name="printer" /> Invoice
             </a>
+            <button type="button" class="btn ghost" data-support-open data-support-topic="order"
+                data-support-order="{{ $order->id }}">
+                <x-icon name="message" /> Chat about this order
+            </button>
         </div>
     </div>
 

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\ContentPage;
 use App\Models\Setting;
 use App\Services\CartService;
+use App\Services\SupportService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -50,6 +51,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by($request->user()?->id ?: $request->ip());
         });
 
+        RateLimiter::for('support', function (Request $request) {
+            return Limit::perMinute(40)->by(($request->user()?->id ?: $request->ip()).'|support');
+        });
+
         View::composer('layouts.app', function ($view) {
             $settings = Setting::allValues();
             $setting = fn (string $key): ?string => $settings[$key] ?? null;
@@ -90,7 +95,12 @@ class AppServiceProvider extends ServiceProvider
                         ->map(fn (ContentPage $page): array => $page->getAttributes())
                         ->all(),
                 )),
+                'supportState' => $view->getData()['supportState'] ?? app(SupportService::class)->bootstrap(request()),
             ]);
+        });
+
+        View::composer('layouts.admin', function ($view): void {
+            $view->with('supportAdminUnread', app(SupportService::class)->adminUnreadCount());
         });
     }
 }

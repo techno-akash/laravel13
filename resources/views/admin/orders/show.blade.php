@@ -5,7 +5,13 @@
 @section('content')
     <div class="page-head">
         <h1>Order #{{ $order->id }}</h1>
-        <a href="{{ route('admin.orders.index') }}" class="btn ghost"><x-icon name="back" /> Back to Orders</a>
+        <div class="actions">
+            <a href="{{ $supportConversation ? route('admin.support.show', $supportConversation) : route('admin.support.index') }}"
+                class="btn ghost">
+                <x-icon name="message" /> {{ $supportConversation ? 'Customer chat' : 'Support inbox' }}
+            </a>
+            <a href="{{ route('admin.orders.index') }}" class="btn ghost"><x-icon name="back" /> Back to Orders</a>
+        </div>
     </div>
 
     <div class="order-grid">

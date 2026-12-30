@@ -94,6 +94,14 @@ class Order extends Model
     }
 
     /**
+     * @return HasMany<SupportConversation, $this>
+     */
+    public function supportConversations(): HasMany
+    {
+        return $this->hasMany(SupportConversation::class);
+    }
+
+    /**
      * @param  array<int, int|string>  $guestOrderIds
      */
     public function isAccessibleBy(?User $user, array $guestOrderIds = []): bool

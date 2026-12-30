@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <script>document.documentElement.classList.add('js');</script>
     @php
         $pageTitle = $seo['title'] ?? trim($__env->yieldContent('title'));
@@ -73,11 +74,13 @@
                     @if (auth()->user()->is_admin)
                         <a href="{{ route('admin.dashboard') }}"><x-icon name="grid" /> Admin</a>
                     @endif
+                    <a href="{{ route('support.index') }}"><x-icon name="message" /> Help</a>
                     <form action="{{ route('logout') }}" method="POST">
                         @csrf
                         <button type="submit"><x-icon name="logout" /> Logout</button>
                     </form>
                 @else
+                    <a href="{{ route('support.index') }}"><x-icon name="message" /> Help</a>
                     <a href="{{ route('login') }}"><x-icon name="login" /> Login</a>
                 @endauth
                 <a href="{{ route('cart.index') }}" class="store-cart" aria-label="Cart ({{ $cartCount }})">
@@ -115,6 +118,7 @@
                     @else
                         <a href="{{ route('login') }}"><x-icon name="login" /> Login</a>
                     @endauth
+                    <a href="{{ route('support.index') }}"><x-icon name="message" /> Help &amp; support</a>
                     @foreach ($footerPages as $footerPage)
                         <a href="{{ route('pages.show', ['page' => $footerPage->slug]) }}">{{ $footerPage->title }}</a>
                     @endforeach
@@ -129,6 +133,10 @@
     @if ($marketingConfigured)
         @include('partials.marketing-consent')
     @endif
+    @unless (request()->routeIs('support.index'))
+        @include('partials.support-widget')
+    @endunless
+    <script src="{{ asset('js/support.js') }}" defer></script>
     @stack('scripts')
 </body>
 
