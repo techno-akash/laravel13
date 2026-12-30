@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Services\ProductService;
+use App\Services\SearchService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +19,10 @@ use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
-    public function __construct(private readonly ProductService $products) {}
+    public function __construct(
+        private readonly ProductService $products,
+        private readonly SearchService $search,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -32,10 +36,18 @@ class ProductController extends Controller
         $category = $filters['category'] ?? null;
         $featured = $filters['featured'] ?? null;
 
+        $boolean = $search !== '' ? $this->search->booleanQuery($search) : null;
         $query = Product::query()->with(['images', 'category'])
-            ->when($search !== '', fn (Builder $query): Builder => $query
-                ->where(fn (Builder $matches): Builder => $matches
-                    ->whereLike('name', "%{$search}%")->orWhereLike('slug', "%{$search}%")->orWhereLike('sku', "%{$search}%")))
+            ->when($search !== '', function (Builder $query) use ($search, $boolean): void {
+                if ($boolean !== null) {
+                    $query->whereFullText(['name', 'slug', 'sku'], $boolean, ['mode' => 'boolean']);
+
+                    return;
+                }
+
+                $query->where(fn (Builder $matches): Builder => $matches
+                    ->whereLike('name', "%{$search}%")->orWhereLike('slug', "%{$search}%")->orWhereLike('sku', "%{$search}%"));
+            })
             ->when($category !== null, fn (Builder $query): Builder => (int) $category === 0
                 ? $query->whereNull('category_id')
                 : $query->where('category_id', $category))
@@ -104,19 +116,25 @@ class ProductController extends Controller
             'ids.*' => ['integer', 'distinct', 'exists:products,id'],
         ]);
 
-        $products = Product::query()->whereKey($validated['ids'])->get();
+        $count = 0;
 
-        foreach ($products as $product) {
-            if ($validated['action'] === 'delete') {
-                $this->products->delete($product);
-            } else {
-                $product->update(['is_featured' => $validated['action'] === 'feature']);
-            }
+        if ($validated['action'] === 'delete') {
+            Product::query()->whereKey($validated['ids'])->orderBy('id')->chunkById(50, function ($products) use (&$count): void {
+                foreach ($products as $product) {
+                    $this->products->delete($product);
+                    $count++;
+                }
+            });
+        } else {
+            $count = Product::query()->whereKey($validated['ids'])->update([
+                'is_featured' => $validated['action'] === 'feature',
+            ]);
+            Product::forgetStorefrontCache();
         }
 
         $message = $validated['action'] === 'delete'
-            ? $products->count().' product(s) deleted.'
-            : $products->count().' product(s) updated.';
+            ? $count.' product(s) deleted.'
+            : $count.' product(s) updated.';
 
         return back()->with('success', $message);
     }

@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 
 uses(RefreshDatabase::class);
 
@@ -155,4 +156,81 @@ test('social metadata uses page-specific open graph types', function () {
     $page = ContentPage::factory()->create(['slug' => 'about', 'is_published' => true]);
     $this->get(route('pages.show', $page->slug))
         ->assertSee('<meta property="og:type" content="article">', false);
+});
+
+test('sitemap sections expose chunked public urls', function () {
+    config(['app.url' => 'https://shop.example.com']);
+    $category = Category::factory()->create(['slug' => 'audio']);
+    Product::factory()->for($category)->create(['slug' => 'headphones']);
+    ContentPage::factory()->create(['slug' => 'about', 'is_published' => true]);
+
+    expect($this->get('/sitemap/products-1.xml')->assertOk()->streamedContent())
+        ->toContain('https://shop.example.com/products/headphones');
+
+    expect($this->get('/sitemap/categories-1.xml')->assertOk()->streamedContent())
+        ->toContain('https://shop.example.com/?category=audio');
+
+    expect($this->get('/sitemap/pages-1.xml')->assertOk()->streamedContent())
+        ->toContain('https://shop.example.com/')
+        ->toContain('https://shop.example.com/pages/about');
+
+    $this->get('/sitemap/invalid-1.xml')->assertNotFound();
+});
+
+test('storefront caches refresh when catalog and footer content changes', function () {
+    $category = Category::factory()->create(['name' => 'Old Category', 'slug' => 'old-category']);
+    $product = Product::factory()->for($category)->create(['name' => 'Old Featured', 'is_featured' => true, 'stock' => 5]);
+    $page = ContentPage::factory()->create([
+        'title' => 'Old Footer Page',
+        'slug' => 'old-footer',
+        'is_published' => true,
+        'show_in_footer' => true,
+    ]);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('Old Featured')
+        ->assertSee('Old Category')
+        ->assertSee('Old Footer Page');
+
+    $product->update(['name' => 'New Featured']);
+    $category->update(['name' => 'New Category']);
+    $page->update(['title' => 'New Footer Page']);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('New Featured')
+        ->assertDontSee('Old Featured')
+        ->assertSee('New Category')
+        ->assertSee('New Footer Page')
+        ->assertDontSee('Old Footer Page');
+});
+
+test('storefront caches persist plain arrays with the database cache driver', function () {
+    config(['cache.default' => 'database']);
+
+    $category = Category::factory()->create(['name' => 'Audio', 'slug' => 'audio']);
+    Product::factory()->for($category)->create(['name' => 'Studio Headphones', 'is_featured' => true]);
+    ContentPage::factory()->create([
+        'title' => 'Shipping',
+        'slug' => 'shipping',
+        'is_published' => true,
+        'show_in_footer' => true,
+    ]);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('Studio Headphones')
+        ->assertSee('Audio')
+        ->assertSee('Shipping');
+
+    expect(Cache::store('database')->get('home.categories.v2'))->toBeArray()
+        ->and(Cache::store('database')->get('home.featured.v2'))->toBeArray()
+        ->and(Cache::store('database')->get('layout.footer_pages.v2'))->toBeArray();
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('Studio Headphones')
+        ->assertSee('Audio')
+        ->assertSee('Shipping');
 });

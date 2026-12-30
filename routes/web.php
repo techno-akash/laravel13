@@ -20,10 +20,14 @@ use App\Http\Controllers\WishlistController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
-Route::get('/search/suggestions', [HomeController::class, 'suggestions'])->name('products.search.suggestions');
+Route::get('/search/suggestions', [HomeController::class, 'suggestions'])->middleware('throttle:60,1')->name('products.search.suggestions');
 Route::get('/products/{product}', [ProductController::class, 'show'])->name('products.show');
 Route::get('/pages/{page:slug}', ContentPageController::class)->name('pages.show');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('seo.sitemap');
+Route::get('/sitemap/{section}-{page}.xml', [SitemapController::class, 'section'])
+    ->whereIn('section', ['pages', 'categories', 'products'])
+    ->whereNumber('page')
+    ->name('seo.sitemap.section');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('seo.robots');
 
 Route::middleware('guest')->group(function () {

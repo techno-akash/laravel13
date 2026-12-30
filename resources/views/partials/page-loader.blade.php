@@ -36,27 +36,6 @@
         };
     }
 
-    $loaderVariants = [
-        'home',
-        'catalog',
-        'product',
-        'cart',
-        'checkout',
-        'checkout-success',
-        'auth',
-        'orders',
-        'order-detail',
-        'wishlist',
-        'account',
-        'page',
-        'content',
-        'admin-dashboard',
-        'admin-table',
-        'admin-form',
-        'admin-detail',
-        'admin-report',
-        'admin-logs',
-    ];
     $isAdminVariant = str_starts_with($initialVariant, 'admin');
 @endphp
 
@@ -66,11 +45,7 @@
     </div>
 </div>
 
-@foreach ($loaderVariants as $variant)
-    <template data-page-loader-template="{{ $variant }}">
-        @include('partials.page-loader-skeleton', ['variant' => $variant])
-    </template>
-@endforeach
+<script src="{{ asset('js/page-loader-templates.js') }}" defer></script>
 
 <script>
     (() => {
@@ -81,15 +56,26 @@
 
         const shell = loader.querySelector('.page-loader-shell');
         const templates = new Map();
-        document.querySelectorAll('template[data-page-loader-template]').forEach((template) => {
-            templates.set(template.dataset.pageLoaderTemplate, template);
-        });
+
+        const registerTemplates = () => {
+            if (templates.size > 0) {
+                return;
+            }
+
+            Object.entries(window.PageLoaderTemplates || {}).forEach(([variant, html]) => {
+                const template = document.createElement('template');
+                template.innerHTML = html;
+                templates.set(variant, template);
+            });
+        };
 
         const startedAt = performance.now();
         const minShow = 220;
         let isHidden = false;
 
         const resolveVariant = (variant) => {
+            registerTemplates();
+
             if (variant && templates.has(variant)) {
                 return variant;
             }

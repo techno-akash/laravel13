@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Coupon;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\Setting;
@@ -12,6 +13,26 @@ use Illuminate\Support\Facades\Auth;
 
 class CartService
 {
+    /** @var array<string, array{key: string, id: int, name: string, slug: string, price: float, image: string|null, quantity: int, variation_id?: int|null, variation_label?: string|null}>|null */
+    private ?array $itemsCache = null;
+
+    private ?float $subtotalCache = null;
+
+    private ?float $discountCache = null;
+
+    private bool $discountLoaded = false;
+
+    private ?Coupon $couponCache = null;
+
+    private bool $couponLoaded = false;
+
+    /** @var Collection<int, Product>|null */
+    private ?Collection $cartProductsCache = null;
+
+    private ?string $itemsSignature = null;
+
+    private ?string $couponCode = null;
+
     /**
      * @return array<string, array{key: string, id: int, name: string, slug: string, price: float, image: string|null, quantity: int, variation_id?: int|null, variation_label?: string|null}>
      */
@@ -19,7 +40,21 @@ class CartService
     {
         $this->hydrate();
 
-        return $this->normalize(session('cart', []));
+        $raw = session('cart', []);
+        $signature = md5(serialize($raw));
+
+        if ($this->itemsCache !== null && $this->itemsSignature === $signature) {
+            return $this->itemsCache;
+        }
+
+        $this->itemsSignature = $signature;
+        $this->itemsCache = $this->normalize($raw);
+        $this->subtotalCache = null;
+        $this->discountCache = null;
+        $this->discountLoaded = false;
+        $this->cartProductsCache = null;
+
+        return $this->itemsCache;
     }
 
     /**
@@ -130,6 +165,16 @@ class CartService
             UserCart::query()->where('user_id', $userId)->delete();
             session(['cart_user_id' => $userId]);
         }
+
+        $this->itemsCache = null;
+        $this->itemsSignature = null;
+        $this->subtotalCache = null;
+        $this->discountCache = null;
+        $this->discountLoaded = false;
+        $this->couponCache = null;
+        $this->couponCode = null;
+        $this->couponLoaded = false;
+        $this->cartProductsCache = null;
     }
 
     public function count(): int
@@ -139,23 +184,38 @@ class CartService
 
     public function subtotal(): float
     {
+        $items = $this->items();
+
+        if ($this->subtotalCache !== null) {
+            return $this->subtotalCache;
+        }
+
         $subtotal = array_sum(array_map(
             fn (array $item): float => (float) $item['price'] * (int) $item['quantity'],
-            $this->items(),
+            $items,
         ));
 
-        return round($subtotal, 2);
+        return $this->subtotalCache = round($subtotal, 2);
     }
 
     public function coupon(): ?Coupon
     {
         $code = session('coupon');
 
-        if (! $code) {
-            return null;
+        if ($this->couponLoaded && $this->couponCode === $code) {
+            return $this->couponCache;
         }
 
-        return Coupon::query()->where('code', $code)->first();
+        $this->couponLoaded = true;
+        $this->couponCode = $code;
+        $this->discountCache = null;
+        $this->discountLoaded = false;
+
+        if (! $code) {
+            return $this->couponCache = null;
+        }
+
+        return $this->couponCache = Coupon::query()->where('code', $code)->first();
     }
 
     public function eligibleSubtotal(?Coupon $coupon = null): float
@@ -172,12 +232,7 @@ class CartService
             return 0.0;
         }
 
-        /** @var Collection<int, Product> $products */
-        $products = Product::query()
-            ->whereKey(array_unique(array_map(fn (array $item): int => (int) $item['id'], $items)))
-            ->get(['id', 'category_id'])
-            ->keyBy('id');
-
+        $products = $this->cartProducts($items);
         $eligible = 0.0;
 
         foreach ($items as $item) {
@@ -193,16 +248,25 @@ class CartService
 
     public function discount(): float
     {
+        $this->items();
         $coupon = $this->coupon();
 
+        if ($this->discountLoaded) {
+            return $this->discountCache ?? 0.0;
+        }
+
+        $this->discountLoaded = true;
+
         if (! $coupon) {
-            return 0.0;
+            return $this->discountCache = 0.0;
         }
 
         $subtotal = $this->subtotal();
         $eligible = $this->eligibleSubtotal($coupon);
 
-        return $coupon->isValidFor($subtotal, Auth::user(), $eligible) ? $coupon->discountFor($subtotal, $eligible) : 0.0;
+        return $this->discountCache = $coupon->isValidFor($subtotal, Auth::user(), $eligible)
+            ? $coupon->discountFor($subtotal, $eligible)
+            : 0.0;
     }
 
     public function shipping(): float
@@ -267,6 +331,11 @@ class CartService
         }
 
         session(['coupon' => $coupon->code]);
+        $this->couponCache = $coupon;
+        $this->couponCode = $coupon->code;
+        $this->couponLoaded = true;
+        $this->discountCache = null;
+        $this->discountLoaded = false;
 
         return null;
     }
@@ -274,6 +343,11 @@ class CartService
     public function removeCoupon(): void
     {
         session()->forget('coupon');
+        $this->couponCache = null;
+        $this->couponCode = null;
+        $this->couponLoaded = true;
+        $this->discountCache = null;
+        $this->discountLoaded = false;
     }
 
     public function bestCoupon(): ?Coupon
@@ -284,13 +358,28 @@ class CartService
 
         $subtotal = $this->subtotal();
         $user = Auth::user();
+        $usedByCode = collect();
+        $hasOrders = false;
+
+        if ($user !== null) {
+            $usage = Order::query()
+                ->where('user_id', $user->id)
+                ->where('status', '!=', 'cancelled')
+                ->selectRaw('coupon_code, COUNT(*) as total')
+                ->groupBy('coupon_code')
+                ->get();
+
+            $hasOrders = $usage->isNotEmpty();
+            $usedByCode = $usage->whereNotNull('coupon_code')->pluck('total', 'coupon_code');
+        }
+
         $best = null;
         $bestDiscount = 0.0;
 
         foreach (Coupon::query()->active()->orderBy('id')->get() as $coupon) {
             $eligible = $this->eligibleSubtotal($coupon);
 
-            if (! $coupon->isValidFor($subtotal, $user, $eligible)) {
+            if (! $coupon->isValidFor($subtotal, $user, $eligible, (int) ($usedByCode[$coupon->code] ?? 0), $hasOrders)) {
                 continue;
             }
 
@@ -321,6 +410,11 @@ class CartService
         }
 
         session(['coupon' => $coupon->code]);
+        $this->couponCache = $coupon;
+        $this->couponCode = $coupon->code;
+        $this->couponLoaded = true;
+        $this->discountCache = null;
+        $this->discountLoaded = false;
 
         return null;
     }
@@ -355,11 +449,34 @@ class CartService
     {
         session(['cart' => $cart]);
 
+        $this->itemsCache = null;
+        $this->itemsSignature = null;
+        $this->subtotalCache = null;
+        $this->discountCache = null;
+        $this->discountLoaded = false;
+        $this->cartProductsCache = null;
+
         $userId = Auth::id();
 
         if ($userId !== null) {
             UserCart::query()->updateOrCreate(['user_id' => $userId], ['items' => array_values($cart)]);
         }
+    }
+
+    /**
+     * @param  array<string, array{key: string, id: int, name: string, slug: string, price: float, image: string|null, quantity: int, variation_id?: int|null, variation_label?: string|null}>  $items
+     * @return Collection<int, Product>
+     */
+    private function cartProducts(array $items): Collection
+    {
+        if ($this->cartProductsCache !== null) {
+            return $this->cartProductsCache;
+        }
+
+        return $this->cartProductsCache = Product::query()
+            ->whereKey(array_unique(array_map(fn (array $item): int => (int) $item['id'], $items)))
+            ->get(['id', 'category_id'])
+            ->keyBy('id');
     }
 
     /**

@@ -18,12 +18,17 @@ class Setting extends Model
         static::deleted(fn (): bool => Cache::forget('settings.all'));
     }
 
+    /**
+     * @return array<string, string|null>
+     */
+    public static function allValues(): array
+    {
+        return Cache::rememberForever('settings.all', fn (): array => static::query()->pluck('value', 'key')->all());
+    }
+
     public static function get(string $key, ?string $default = null): ?string
     {
-        /** @var array<string, string|null> $settings */
-        $settings = Cache::rememberForever('settings.all', fn (): array => static::query()->pluck('value', 'key')->all());
-
-        return $settings[$key] ?? $default;
+        return static::allValues()[$key] ?? $default;
     }
 
     public static function put(string $key, ?string $value): void

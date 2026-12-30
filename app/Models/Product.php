@@ -9,11 +9,27 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saved(fn (): bool => static::forgetStorefrontCache());
+        static::deleted(fn (): bool => static::forgetStorefrontCache());
+    }
+
+    public static function forgetStorefrontCache(): bool
+    {
+        Cache::forget('home.categories.v2');
+        Cache::forget('home.featured.v2');
+        Cache::forget('admin.dashboard.stats');
+
+        return true;
+    }
 
     protected $fillable = [
         'name',

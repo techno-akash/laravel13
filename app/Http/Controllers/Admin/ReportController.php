@@ -155,7 +155,7 @@ class ReportController extends Controller
             ->whereBetween('orders.created_at', [$from, $to])
             ->where('orders.status', '!=', 'cancelled')
             ->selectRaw('order_items.product_name, SUM(order_items.quantity) as units_sold, SUM(order_items.subtotal) as revenue')
-            ->groupBy('order_items.product_name')
+            ->groupBy('order_items.product_id', 'order_items.product_name')
             ->orderByDesc('revenue')
             ->limit(10)
             ->get();

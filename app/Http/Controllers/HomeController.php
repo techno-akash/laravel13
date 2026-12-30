@@ -4,17 +4,24 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\ProductVariation;
 use App\Models\Setting;
+use App\Services\SearchService;
 use App\Services\SeoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class HomeController extends Controller
 {
+    public function __construct(private readonly SearchService $search) {}
+
     public function index(Request $request, SeoService $seoService): View
     {
         $data = $request->validate([
@@ -27,7 +34,13 @@ class HomeController extends Controller
         ]);
         $search = trim($data['q'] ?? '');
         $category = isset($data['category']) ? Category::query()->where('slug', $data['category'])->firstOrFail() : null;
-        $categories = Category::query()->has('products')->orderBy('name')->get();
+        $categories = Category::hydrate(Cache::remember(
+            'home.categories.v2',
+            now()->addMinutes(10),
+            fn (): array => Category::query()->has('products')->orderBy('name')->get()
+                ->map(fn (Category $category): array => $category->getAttributes())
+                ->all(),
+        ));
         $sort = $data['sort'] ?? null;
         $minPrice = isset($data['min_price']) ? (float) $data['min_price'] : null;
         $maxPrice = isset($data['max_price']) ? (float) $data['max_price'] : null;
@@ -40,7 +53,7 @@ class HomeController extends Controller
         }
 
         $featured = $search === '' && $category === null
-            ? Product::query()->with('images')->where('is_featured', true)->latest()->limit(8)->get()
+            ? $this->featuredProducts()
             : collect();
 
         $productQuery = $this->matchingProducts($search)
@@ -101,12 +114,60 @@ class HomeController extends Controller
             ->header('X-Robots-Tag', 'noindex');
     }
 
+    /** @return Collection<int, Product> */
+    private function featuredProducts(): Collection
+    {
+        $rows = Cache::remember(
+            'home.featured.v2',
+            now()->addMinutes(5),
+            fn (): array => Product::query()
+                ->with('images')
+                ->where('is_featured', true)
+                ->latest()
+                ->limit(8)
+                ->get()
+                ->map(fn (Product $product): array => [
+                    'attributes' => $product->getAttributes(),
+                    'images' => $product->images
+                        ->map(fn (ProductImage $image): array => $image->getAttributes())
+                        ->all(),
+                ])
+                ->all(),
+        );
+
+        return collect($rows)->map(function (array $row): Product {
+            $product = (new Product)->newFromBuilder($row['attributes']);
+            $product->setRelation('images', ProductImage::hydrate($row['images']));
+
+            return $product;
+        });
+    }
+
     /** @return Builder<Product> */
     private function matchingProducts(string $search): Builder
     {
         return Product::query()
             ->with('images')
             ->when($search !== '', function (Builder $query) use ($search): void {
+                $boolean = $this->search->booleanQuery($search);
+
+                if ($boolean !== null) {
+                    $query->where(function (Builder $query) use ($boolean, $search): void {
+                        $query->whereFullText(['name', 'description', 'sku'], $boolean, ['mode' => 'boolean'])
+                            ->orWhereIn('products.id', ProductVariation::query()
+                                ->select('product_id')
+                                ->whereFullText('sku', $boolean, ['mode' => 'boolean']));
+
+                        if (! str_contains(trim($search), ' ')) {
+                            $query->orWhereIn('products.category_id', Category::query()
+                                ->select('id')
+                                ->whereLike('name', "%{$search}%"));
+                        }
+                    });
+
+                    return;
+                }
+
                 $terms = preg_split('/\s+/u', trim($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
                 foreach (array_slice($terms, 0, 6) as $term) {

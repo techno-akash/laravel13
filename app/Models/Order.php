@@ -6,10 +6,17 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Cache;
 
 class Order extends Model
 {
     public const STATUSES = ['placed', 'processing', 'shipped', 'delivered', 'cancelled'];
+
+    protected static function booted(): void
+    {
+        static::saved(fn (): bool => Cache::forget('admin.dashboard.stats'));
+        static::deleted(fn (): bool => Cache::forget('admin.dashboard.stats'));
+    }
 
     protected $fillable = [
         'user_id',

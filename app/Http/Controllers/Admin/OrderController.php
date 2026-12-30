@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\OrderService;
+use App\Services\SearchService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +16,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OrderController extends Controller
 {
-    public function __construct(private readonly OrderService $orders) {}
+    public function __construct(
+        private readonly OrderService $orders,
+        private readonly SearchService $search,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -98,19 +102,21 @@ class OrderController extends Controller
 
         $updated = 0;
 
-        foreach (Order::query()->whereKey($validated['ids'])->get() as $order) {
-            if ($order->status === $validated['action']) {
-                continue;
+        Order::query()->whereKey($validated['ids'])->orderBy('id')->chunkById(50, function ($orders) use ($validated, &$updated): void {
+            foreach ($orders as $order) {
+                if ($order->status === $validated['action']) {
+                    continue;
+                }
+
+                $this->orders->updateFulfillment($order, [
+                    'status' => $validated['action'],
+                    'carrier' => $order->carrier,
+                    'tracking_number' => $order->tracking_number,
+                ]);
+
+                $updated++;
             }
-
-            $this->orders->updateFulfillment($order, [
-                'status' => $validated['action'],
-                'carrier' => $order->carrier,
-                'tracking_number' => $order->tracking_number,
-            ]);
-
-            $updated++;
-        }
+        });
 
         return back()->with('success', $updated.' order(s) updated.');
     }
@@ -151,12 +157,26 @@ class OrderController extends Controller
         $status = $filters['status'] ?? null;
         $payment = $filters['payment'] ?? null;
 
+        $boolean = $search !== '' ? $this->search->booleanQuery($search) : null;
+
         $query = Order::query()
             ->when($status !== null, fn (Builder $query): Builder => $query->where('status', $status))
             ->when($payment !== null, fn (Builder $query): Builder => $query->where('payment_status', $payment))
-            ->when($search !== '', function (Builder $query) use ($search, $orderId, $isOrderIdSearch): void {
+            ->when($search !== '', function (Builder $query) use ($search, $orderId, $isOrderIdSearch, $boolean): void {
                 if ($isOrderIdSearch) {
                     $query->whereKey((int) $orderId);
+
+                    return;
+                }
+
+                if ($boolean !== null) {
+                    $query->where(function (Builder $matches) use ($boolean, $search): void {
+                        $matches->whereFullText(['name', 'email', 'phone'], $boolean, ['mode' => 'boolean']);
+
+                        if (ctype_digit($search)) {
+                            $matches->orWhere('id', (int) $search);
+                        }
+                    });
 
                     return;
                 }

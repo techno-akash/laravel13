@@ -5,9 +5,9 @@ namespace App\Providers;
 use App\Models\ContentPage;
 use App\Models\Setting;
 use App\Services\CartService;
-use App\Services\MarketingService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -51,25 +51,23 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('layouts.app', function ($view) {
-            $settings = Setting::query()->whereIn('key', [
-                'marquee_text', 'seo_home_title', 'seo_home_description', 'seo_share_image', 'seo_noindex',
-                ...MarketingService::SETTINGS,
-            ])->pluck('value', 'key');
+            $settings = Setting::allValues();
+            $setting = fn (string $key): ?string => $settings[$key] ?? null;
             $seo = $view->getData()['seo'] ?? [];
-            $seo['noindex'] = $settings->get('seo_noindex') === '1' || ($seo['noindex'] ?? empty($seo['canonical']));
+            $seo['noindex'] = $setting('seo_noindex') === '1' || ($seo['noindex'] ?? empty($seo['canonical']));
 
             if ($seo['use_home_settings'] ?? false) {
-                $seo['title'] = $settings->get('seo_home_title') ?: null;
-                $seo['description'] = $settings->get('seo_home_description') ?: 'Discover featured products and browse the catalog at '.config('app.store_name').'.';
+                $seo['title'] = $setting('seo_home_title') ?: null;
+                $seo['description'] = $setting('seo_home_description') ?: 'Discover featured products and browse the catalog at '.config('app.store_name').'.';
             }
 
-            $seo['image'] ??= $settings->get('seo_share_image');
+            $seo['image'] ??= $setting('seo_share_image');
             $marketingEvent = $view->getData()['marketingEvent'] ?? null;
-            $tagManager = $settings->get('google_tag_manager_id');
+            $tagManager = $setting('google_tag_manager_id');
             $marketing = [
                 'tagManager' => $tagManager,
-                'analytics' => $tagManager ? null : $settings->get('google_analytics_id'),
-                'metaPixel' => $tagManager ? null : $settings->get('meta_pixel_id'),
+                'analytics' => $tagManager ? null : $setting('google_analytics_id'),
+                'metaPixel' => $tagManager ? null : $setting('meta_pixel_id'),
                 'trackPage' => (request()->routeIs('home', 'products.show', 'pages.show') && ! request()->filled('q'))
                     || ($marketingEvent['name'] ?? null) === 'purchase',
                 'event' => $marketingEvent,
@@ -77,15 +75,21 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with([
                 'cartCount' => app(CartService::class)->count(),
-                'siteMarquee' => $settings->get('marquee_text'),
+                'siteMarquee' => $setting('marquee_text'),
                 'seo' => $seo,
-                'googleVerification' => $settings->get('google_site_verification'),
-                'bingVerification' => $settings->get('bing_site_verification'),
+                'googleVerification' => $setting('google_site_verification'),
+                'bingVerification' => $setting('bing_site_verification'),
                 'marketing' => $marketing,
                 'marketingConfigured' => ! request()->user()?->is_admin
                     && ($marketing['tagManager'] || $marketing['analytics'] || $marketing['metaPixel']),
-                'footerPages' => ContentPage::query()->where('is_published', true)->where('show_in_footer', true)
-                    ->orderBy('title')->get(['title', 'slug']),
+                'footerPages' => ContentPage::hydrate(Cache::remember(
+                    'layout.footer_pages.v2',
+                    now()->addMinutes(10),
+                    fn (): array => ContentPage::query()->where('is_published', true)->where('show_in_footer', true)
+                        ->orderBy('title')->get(['title', 'slug'])
+                        ->map(fn (ContentPage $page): array => $page->getAttributes())
+                        ->all(),
+                )),
             ]);
         });
     }

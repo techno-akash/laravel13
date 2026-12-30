@@ -6,11 +6,18 @@ use Database\Factories\CouponFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 class Coupon extends Model
 {
     /** @use HasFactory<CouponFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saved(fn (): bool => Cache::forget('admin.dashboard.stats'));
+        static::deleted(fn (): bool => Cache::forget('admin.dashboard.stats'));
+    }
 
     protected $fillable = [
         'code',
@@ -57,7 +64,7 @@ class Coupon extends Model
             });
     }
 
-    public function isValidFor(float $subtotal, ?User $user = null, ?float $eligibleSubtotal = null): bool
+    public function isValidFor(float $subtotal, ?User $user = null, ?float $eligibleSubtotal = null, ?int $usedByUser = null, ?bool $hasOrders = null): bool
     {
         if (! $this->is_active) {
             return false;
@@ -71,12 +78,12 @@ class Coupon extends Model
             return false;
         }
 
-        if ($user !== null && $this->per_user_limit !== null && $this->usedByUser($user) >= $this->per_user_limit) {
+        if ($user !== null && $this->per_user_limit !== null && ($usedByUser ?? $this->usedByUser($user)) >= $this->per_user_limit) {
             return false;
         }
 
         if ($this->first_order_only) {
-            if ($user === null || $user->orders()->where('status', '!=', 'cancelled')->exists()) {
+            if ($user === null || ($hasOrders ?? $user->orders()->where('status', '!=', 'cancelled')->exists())) {
                 return false;
             }
         }

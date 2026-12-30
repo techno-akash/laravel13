@@ -34,11 +34,18 @@ class OrderService
                 throw ValidationException::withMessages(['cart' => 'Your cart is empty.']);
             }
 
+            $productIds = array_values(array_unique(array_map(fn (array $item): int => (int) $item['id'], $items)));
+            $variationIds = array_values(array_filter(array_map(fn (array $item): int => (int) ($item['variation_id'] ?? 0), $items)));
+            $products = Product::query()->whereKey($productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $variations = $variationIds === []
+                ? collect()
+                : ProductVariation::query()->whereKey($variationIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
             $subtotal = 0.0;
             $lines = [];
 
             foreach ($items as $item) {
-                $product = Product::query()->lockForUpdate()->find($item['id']);
+                $product = $products->get((int) $item['id']);
 
                 if (! $product || ! $product->inStock() || $product->stock < (int) $item['quantity']) {
                     throw ValidationException::withMessages([
@@ -49,12 +56,9 @@ class OrderService
                 $variation = null;
 
                 if (! empty($item['variation_id'])) {
-                    $variation = ProductVariation::query()
-                        ->where('product_id', $product->id)
-                        ->lockForUpdate()
-                        ->find($item['variation_id']);
+                    $variation = $variations->get((int) $item['variation_id']);
 
-                    if (! $variation) {
+                    if (! $variation || $variation->product_id !== $product->id) {
                         throw ValidationException::withMessages([
                             'cart' => 'The selected option for '.$item['name'].' is no longer available.',
                         ]);
